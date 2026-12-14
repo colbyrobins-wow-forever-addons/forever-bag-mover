@@ -192,6 +192,18 @@ an untracked repository describe that earlier state, not the current checkout.
 
 # Development validation
 
+## 2026-12-13: Release preparation 0.9.1
+
+- User reported the hidden-drag-bar build as tested ("tested") and asked to
+  commit and release a new version. Patch version for a behavior fix: 0.9.1.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.9.1.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`. Runtime
+  Lua files are unchanged from the tested build `cfb5600`; only the TOC version
+  changed.
+- Local: mocked suite and `git diff --check` passed. Luacheck runs in CI on the
+  branch push, which must pass before the `v0.9.1` tag is pushed.
+- Not pushed or published.
+
 ## 2026-11-26: Published 0.9.0
 
 - At the user's request, pushed `free-move` (CI passed, luacheck 0 warnings / 0

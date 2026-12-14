@@ -113,6 +113,11 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## Hidden drag bar with Always movable (0.9.1)
+
+- With **Always movable** on, the drag area over each bag title no longer
+  appears on hover or while dragging. Arrange mode still shows it.
+
 ## Reagent bag glue and key ring (0.9.0)
 
 - Bags touching the combined backpack, such as the reagent bag, are glued to

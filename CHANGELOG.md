@@ -1,4 +1,4 @@
-# Unreleased
+# 0.9.1 - 2026-12-13
 
 - With **Always movable** on, the drag area over each bag title no longer
   appears when you hover or drag it; bags move without showing the

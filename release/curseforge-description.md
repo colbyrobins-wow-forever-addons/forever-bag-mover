@@ -8,7 +8,8 @@ layout for combined bags. Existing saved positions migrate automatically.
 
 - **Free placement.** Drag any bag anywhere on screen - separately or as a group.
 - **Always movable (optional).** Turn it on to drag bags by their title at any
-  time without entering Arrange mode; each move saves when you let go.
+  time without entering Arrange mode. No drag bar appears, so bags look
+  unmodified, and each move saves when you let go.
 - **Reagent bag stays attached.** Bags touching the combined backpack, such as
   the reagent bag, are glued to it: they move and resize with it and stay in
   place after reloads, relogs, and presets. Drag a bag away to unglue it.
