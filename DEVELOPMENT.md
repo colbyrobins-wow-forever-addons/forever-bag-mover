@@ -52,6 +52,30 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## Current work — 2026-12-13
+
+### Hidden Always movable drag bar
+
+- With Always movable on, the title drag area stays fully invisible on hover
+  and during drags (previously 60% opaque "Drag to move" bar). Arrange mode
+  is unchanged.
+- Base commit 90954f2, uncommitted edits to `ForeverBagMover/ForeverBagMover.lua`,
+  `tests/check_addon.py`, `README.md`, `CHANGELOG.md`, and this file.
+- `python tests/check_addon.py` passed locally and `git diff --check` is clean;
+  luacheck was not run (Docker not used).
+- In game: pending. Check hover shows no bar, dragging a title still moves
+  and saves the bag, and Arrange mode still shows the bar.
+- No version change.
+
+### Junction repointed to the workspace
+
+- At the user's request, the client `AddOns\ForeverBagMover` junction was moved
+  from the older OneDrive clone to `<workspace>/wow-addon-ForeverBagMover/ForeverBagMover`.
+  Only the link was removed (`rmdir`); the old clone is untouched. The client was
+  running at the time, at the user's direction.
+- All five addon files read through the junction match the source (SHA-256).
+- Saved variables untouched.
+
 ## Current work — 2026-11-10
 
 ### Junction test session

@@ -22,7 +22,7 @@ show a toggle button.
 
 **Always movable:** turn this on in the Arrange panel (or with `/fbm free on`)
 to drag any bag by its title at any time, without entering Arrange mode. The
-drag area stays invisible until you hover it, and each move saves as soon as you
+drag area stays invisible, even while you hover or drag, and each move saves as soon as you
 let go, so there is no Cancel for these moves. While it is on, the padlock becomes a
 **sliders icon** that opens the Arrange panel for presets, layouts, resizing,
 and reset; those still preview until Done. Dragging is blocked in combat.

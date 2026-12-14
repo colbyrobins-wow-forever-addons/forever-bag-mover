@@ -414,26 +414,13 @@ local function Attach(frame)
     local basePath, baseSize, baseFlags = label:GetFont()
     handle.baseFont = {path = basePath, size = baseSize, flags = baseFlags}
 
-    -- In arrange mode the handle is a visible bar; with free move alone it is
-    -- invisible over the title until hovered, so bags look unmodified.
+    -- In arrange mode the handle is a visible bar; with free move alone it
+    -- stays invisible over the title, even while hovered or dragged, so bags
+    -- look unmodified.
     local function UpdateHandleAlpha()
-        if draftPositions then
-            handle:SetAlpha(1)
-        elseif handle.hovered or handle.dragging then
-            handle:SetAlpha(0.6)
-        else
-            handle:SetAlpha(0)
-        end
+        handle:SetAlpha(draftPositions and 1 or 0)
     end
     handle.UpdateAlpha = UpdateHandleAlpha
-    handle:SetScript("OnEnter", function()
-        handle.hovered = true
-        UpdateHandleAlpha()
-    end)
-    handle:SetScript("OnLeave", function()
-        handle.hovered = false
-        UpdateHandleAlpha()
-    end)
 
     local function SavePosition()
         local key = handle.dragKey

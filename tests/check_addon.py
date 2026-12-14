@@ -443,22 +443,19 @@ def main() -> None:
         assert(toggle.lockParts[1]:IsShown() and not toggle.settingsParts[1]:IsShown())
         SlashCmdList.FOREVERBAGMOVER('free on')
         assert(ForeverBagMoverDB.freeMove == true)
-        assert(handle:IsShown() and handle.alpha == 0, 'Free-move handle is invisible until hovered')
+        assert(handle:IsShown() and handle.alpha == 0, 'Free-move handle is invisible')
         assert(not handle.resize:IsShown(), 'Resize stays limited to arrange mode')
         assert(not ForeverBagMoverArrangePanel:IsShown())
         assert(not toggle.lockParts[1]:IsShown() and toggle.settingsParts[1]:IsShown())
         toggle.scripts.OnEnter(toggle)
         assert(GameTooltip.text == 'Arrange bags (presets, layouts, resize)')
         toggle.scripts.OnLeave()
-        handle.scripts.OnEnter(handle)
-        assert(handle.alpha == 0.6)
-        handle.scripts.OnLeave(handle)
-        assert(handle.alpha == 0)
+        assert(handle.scripts.OnEnter == nil, 'Hovering does not reveal the free-move bar')
 
         altDown = true
         handle.right, handle.top = 1000, 600
         handle.scripts.OnDragStart(handle)
-        assert(handle.dragging and handle.alpha == 0.6)
+        assert(handle.dragging and handle.alpha == 0, 'Free-move dragging shows no bar')
         handle.scripts.OnUpdate(handle)
         handle.scripts.OnDragStop(handle)
         altDown = false

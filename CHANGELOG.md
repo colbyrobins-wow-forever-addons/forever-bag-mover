@@ -1,3 +1,9 @@
+# Unreleased
+
+- With **Always movable** on, the drag area over each bag title no longer
+  appears when you hover or drag it; bags move without showing the
+  "Drag to move" bar. Arrange mode still shows the bar.
+
 # 0.9.0 - 2026-11-26
 
 - Bags touching the combined backpack, such as the reagent bag, are now glued
