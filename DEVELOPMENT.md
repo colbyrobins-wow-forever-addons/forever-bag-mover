@@ -32,7 +32,7 @@ Mocked checks cannot establish visual layout, combat safety, or client compatibi
 ## CI and release pipeline
 
 `.github/workflows/ci-release.yml` runs `scripts/check.sh` on pushes and pull
-requests to `free-move`. A `v*` tag also checks that the tag matches the TOC
+requests to `main`. A `v*` tag also checks that the tag matches the TOC
 version and that `release/changelog-<version>.md` exists, then runs the
 BigWigsMods packager (`.pkgmeta`) to create the GitHub Release and upload to
 CurseForge. Upload needs the `CF_API_TOKEN` repository secret.
@@ -191,6 +191,18 @@ The entries below retain their original chronology and claims. Statements about
 an untracked repository describe that earlier state, not the current checkout.
 
 # Development validation
+
+## 2026-12-13: Published 0.9.1
+
+- At the user's request, pushed `free-move` (CI passed, luacheck 0 warnings / 0
+  errors), then the `v0.9.1` tag. The tag workflow passed: the packager uploaded
+  `ForeverBagMover-v0.9.1-forever.zip` (1.60.1 release) to CurseForge project
+  1702198 and created the GitHub Release with the ZIP and `release.json`.
+- Downloaded the GitHub Release ZIP: it holds the five addon files, each
+  matching the `v0.9.1` tag apart from line endings. CurseForge moderation
+  status not checked here.
+- Then, at the user's request, renamed the default branch `free-move` to `main`
+  and pointed the CI triggers at `main`.
 
 ## 2026-12-13: Release preparation 0.9.1
 

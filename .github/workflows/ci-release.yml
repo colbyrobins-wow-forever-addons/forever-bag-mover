@@ -2,10 +2,10 @@ name: CI & Release
 
 on:
   push:
-    branches: [free-move]
+    branches: [main]
     tags: ["v*"]
   pull_request:
-    branches: [free-move]
+    branches: [main]
 
 permissions:
   contents: read
