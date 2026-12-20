@@ -205,6 +205,16 @@ an untracked repository describe that earlier state, not the current checkout.
 
 # Development validation
 
+## 2026-12-20: Published 0.9.2
+
+- At the user's request, pushed `main` (CI passed, luacheck 0 warnings / 0
+  errors), then the `v0.9.2` tag. The tag workflow passed: the packager uploaded
+  `ForeverBagMover-v0.9.2-forever.zip` (1.60.1 release) to CurseForge project
+  1702198 and created the GitHub Release with the ZIP and `release.json`.
+- Downloaded the GitHub Release ZIP: it holds the five addon files, each
+  matching the `v0.9.2` tag apart from line endings. CurseForge moderation
+  status not checked here.
+
 ## 2026-12-20: Release preparation 0.9.2
 
 - User reported the minimap icon build as verified in game and asked for a new
