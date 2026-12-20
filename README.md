@@ -114,6 +114,11 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## Minimap icon closes the panel (0.9.2)
+
+- Click the minimap icon while the settings panel is open to save your layout
+  and close the panel. Use **Cancel** to discard changes instead.
+
 ## Hidden drag bar with Always movable (0.9.1)
 
 - With **Always movable** on, the drag area over each bag title no longer

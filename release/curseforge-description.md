@@ -16,7 +16,8 @@ layout for combined bags. Existing saved positions migrate automatically.
 - **Movable key ring.** Move and save the key ring like any other bag, and
   optionally have it open and close with your bags (**Key ring with bags**).
 - **Minimap button.** Click the bag icon on the minimap to open the settings
-  panel. Drag it around the minimap edge, or hide it if you prefer `/fbm`.
+  panel, and again to save and close it. Drag it around the minimap edge, or
+  hide it if you prefer `/fbm`.
 - **Hideable bag buttons (optional).** Hide the padlock and filter buttons on
   your bags from the settings panel or with `/fbm buttons hide`.
 - **Per-bag resizing.** Drag a bag's corner to scale it smoothly from 50% to

@@ -1,4 +1,4 @@
-# Unreleased
+# 0.9.2 - 2026-12-20
 
 - Clicking the minimap icon while the settings panel is open now saves your
   layout and closes the panel. Use **Cancel** to discard changes instead.

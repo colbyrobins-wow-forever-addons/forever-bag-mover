@@ -62,8 +62,7 @@ After the user accepts in-game results and requests release preparation:
   `tests/check_addon.py`, `README.md`, `CHANGELOG.md`, and this file.
 - `scripts/check.ps1` passed locally (luacheck, Python tests, TOC check) and
   `git diff --check` is clean.
-- In game: pending. Check the icon opens, then saves and closes, the panel, and
-  that Cancel still discards changes.
+- In game: user reported the build as verified on 2026-12-20.
 - No version change.
 
 ## Current work — 2026-12-13
@@ -205,6 +204,19 @@ The entries below retain their original chronology and claims. Statements about
 an untracked repository describe that earlier state, not the current checkout.
 
 # Development validation
+
+## 2026-12-20: Release preparation 0.9.2
+
+- User reported the minimap icon build as verified in game and asked for a new
+  release. Patch version for a fix: 0.9.2.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.9.2.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`. Runtime
+  Lua files are unchanged from the tested build, committed as `481a61e`; only the
+  TOC version changed.
+- Local: `python tests/check_addon.py` and `git diff --check` passed.
+  Docker was not running, so luacheck was not rerun after the TOC change; it
+  passed earlier on identical Lua files and runs in CI on the branch push.
+- Not pushed or published.
 
 ## 2026-12-13: Published 0.9.1
 
