@@ -607,9 +607,14 @@ def main() -> None:
         assert(not GameTooltip:IsShown())
         launcher.scripts.OnClick()
         assert(ForeverBagMoverArrangePanel:IsShown(), 'Minimap click opens settings')
+        local savedPositions = ForeverBagMoverDB.positions
+        combat = true
         launcher.scripts.OnClick()
-        assert(ForeverBagMoverArrangePanel:IsShown(), 'Repeated click preserves the draft')
-        SlashCmdList.FOREVERBAGMOVER('cancel')
+        combat = false
+        assert(ForeverBagMoverDB.positions == savedPositions, 'Combat blocks saving from the minimap icon')
+        launcher.scripts.OnClick()
+        assert(not ForeverBagMoverArrangePanel:IsShown(), 'Second minimap click closes settings')
+        assert(ForeverBagMoverDB.positions ~= savedPositions, 'Closing from the minimap icon saves the draft')
         combat = true
         launcher.scripts.OnClick()
         assert(not ForeverBagMoverArrangePanel:IsShown(), 'Combat blocks minimap settings access')

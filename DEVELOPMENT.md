@@ -52,6 +52,20 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## Current work — 2026-12-20
+
+### Minimap icon closes the settings panel
+
+- A second click on the minimap icon now saves and closes the panel, matching
+  the padlock button. Previously it only re-ran the open action.
+- Base commit 391489f, uncommitted edits to `ForeverBagMover/ForeverBagMover.lua`,
+  `tests/check_addon.py`, `README.md`, `CHANGELOG.md`, and this file.
+- `scripts/check.ps1` passed locally (luacheck, Python tests, TOC check) and
+  `git diff --check` is clean.
+- In game: pending. Check the icon opens, then saves and closes, the panel, and
+  that Cancel still discards changes.
+- No version change.
+
 ## Current work — 2026-12-13
 
 ### Hidden Always movable drag bar
