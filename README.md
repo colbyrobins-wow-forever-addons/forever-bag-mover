@@ -197,3 +197,8 @@ installed into `.test-deps`). Visual layout and combat taint need live-client te
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for local checks, in-game acceptance,
 commit timing, and release preparation.
+
+## Support
+
+This addon is free. If you enjoy it and want to say thanks, you can
+[buy me a coffee](https://buymeacoffee.com/colbyrobins).
