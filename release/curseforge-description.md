@@ -65,3 +65,8 @@ fights with this addon.
 ## Changelog
 
 See the full version history in `CHANGELOG.md`.
+
+## Support
+
+This addon is free. If you enjoy it and want to say thanks, you can
+[buy me a coffee](https://buymeacoffee.com/colbyrobins).
