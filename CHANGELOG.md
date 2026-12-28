@@ -1,3 +1,13 @@
+# Unreleased
+
+- Redesigned `/fbm` panel, grouped into **Arrange**, **Saved layouts**, and
+  **Settings**, with notes on what Cancel undoes and what saves immediately.
+- On/off options are now checkboxes, and **Gap** is a slider.
+- Presets and characters are now picked from dropdown lists instead of clicking
+  through them one at a time.
+- The panel can be dragged anywhere and remembers its position per character.
+  Its new close button and Escape discard layout changes, like **Cancel**.
+
 # 0.9.2 - 2026-12-20
 
 - Clicking the minimap icon while the settings panel is open now saves your

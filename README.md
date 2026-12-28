@@ -29,6 +29,12 @@ and reset; those still preview until Done. Dragging is blocked in combat.
 
 Changes are previews until you click the open padlock or Done; reloading without Done discards the preview.
 The panel and highlights hide during combat and return when combat ends.
+
+Drag the panel by its title bar or background to move it; its position saves
+per character. Its close button and **Escape** work like **Cancel**: they
+discard layout changes. Everything under **Settings** saves immediately, so
+Cancel does not undo it.
+
 Click the **funnel icon** to the left of the backpack/combined-bag search box to choose
 Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
 **All items** clears the filter and search. Food, Drinks, and Potions use the
@@ -54,7 +60,7 @@ and persists after reload. `/fbm` still opens Arrange mode while buttons are
 hidden; use Done/Cancel in the panel or the slash commands to finish.
 Change button visibility outside combat. Hiding buttons leaves the current
 filter and search unchanged; select All items before hiding if needed.
-The `/fbm` panel also has a **Bag buttons: Shown/Hidden** toggle for the same
+The `/fbm` panel also has a **Show bag buttons** checkbox for the same
 setting. It saves immediately, including when you close the panel with Cancel.
 
 Click the bag icon at the lower-left edge of the minimap to open the same
@@ -62,7 +68,7 @@ settings panel, and click it again to save and close. This shortcut stays
 available when the bag header buttons are hidden. Like `/fbm`, opening the panel
 is blocked during combat. Drag the icon to move it anywhere around the minimap
 edge; its position saves per character.
-To hide the icon, use the **Minimap icon: Shown/Hidden** toggle in the `/fbm`
+To hide the icon, clear the **Show minimap icon** checkbox in the `/fbm`
 panel or `/fbm minimap hide` (`/fbm minimap show` restores it). This saves per
 character, works in combat, and `/fbm` still opens the panel while it is hidden.
 
@@ -74,11 +80,11 @@ character, works in combat, and `/fbm` still opens the panel while it is hidden.
   resize it smoothly from 50% to 150%. Each bag slot and the combined bag retain
   their own scale. Done saves; Cancel restores. Presets and Reset layout affect
   positions only.
-- **Gap:** Cycle spacing through 0–24 UI pixels in steps of 4 (default 8).
+- **Gap:** Slide spacing from 0 to 24 UI pixels in steps of 4 (default 8).
   Click a layout button again to apply the new spacing.
-- **Snap:** Drag near another bag's edges or the screen edge to align. Cyan
+- **Snap to edges:** Drag near another bag's edges or the screen edge to align. Cyan
   guides show the alignment. Hold **Alt** to bypass snapping temporarily.
-- **Group:** Drag any bag to move all currently open bags together. Relative
+- **Move as group:** Drag any bag to move all currently open bags together. Relative
   spacing stays unchanged, and movement stops at screen boundaries. Group
   dragging does not snap. Closed bags are not moved.
 - **Glue to the combined bag:** Any bag touching the combined backpack, such
@@ -97,13 +103,13 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 
 ## Presets and copying layouts (0.5.0)
 
-- Enter Arrange mode, type a name in **Preset name**, and click **Save preset**.
+- Enter Arrange mode, type a name beside **Save as**, and click **Save**.
   This saves the current preview to the account-wide library immediately.
   Saving the same name replaces that preset; Cancel does not undo a preset save.
-- Click the **Preset** selector to cycle through names, then **Load preset**.
+- Pick a name from the **Preset** dropdown, then click **Load**.
   Loading changes only the preview. Choose Done to apply it or Cancel to undo.
-- Click the **Character** selector to cycle through other characters, then
-  **Copy layout** to preview that character's last saved layout.
+- Pick another character from the **Copy from** dropdown, then click **Copy**
+  to preview that character's last saved layout.
 - Source characters must log into version 0.5.0 or later first. Log out or reload
   to write their layouts to disk before switching characters. Sharing is within
   the same WoW account/client installation, not between separate accounts.

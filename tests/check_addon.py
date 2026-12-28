@@ -49,7 +49,27 @@ def main() -> None:
         function methods:CreateTexture()
             return setmetatable({scripts = {}, shown = true}, {__index = methods})
         end
-        function methods:CreateFontString() return self end
+        function methods:CreateFontString()
+            return setmetatable({scripts = {}, shown = true}, {__index = methods})
+        end
+        function methods:GetLeft() return self.left or 100 end
+        function methods:GetStringWidth() return 80 end
+        function methods:SetChecked(checked) self.checked = checked and true or false end
+        function methods:GetChecked() return self.checked end
+        function methods:SetValue(value)
+            self.value = value
+            if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, value) end
+        end
+        for _, name in ipairs({'EnableMouse', 'SetUserPlaced', 'SetHitRectInsets', 'SetOrientation',
+            'SetMinMaxValues', 'SetValueStep', 'SetObeyStepOnDrag', 'SetThumbTexture'}) do
+            methods[name] = function() end
+        end
+        UISpecialFrames = {}
+        -- The client flips a check button before running its click handler.
+        function Click(box)
+            box:SetChecked(not box:GetChecked())
+            box.scripts.OnClick(box)
+        end
         function methods:SetHeight(height) self.height = height end
         function methods:SetWidth(width) self.width = width end
         function methods:GetText() return self.text or '' end
@@ -286,7 +306,7 @@ def main() -> None:
         assert(ForeverBagMoverDB.positions.bag0.x == 800)
         SlashCmdList.FOREVERBAGMOVER('')
         ForeverBagMoverGrid.scripts.OnClick()
-        ForeverBagMoverGroup.scripts.OnClick(ForeverBagMoverGroup)
+        Click(ForeverBagMoverGroup)
         local handle = frames[4]
         local firstX, firstY = ContainerFrame1.point[4], ContainerFrame1.point[5]
         local secondX, secondY = ContainerFrame2.point[4], ContainerFrame2.point[5]
@@ -308,7 +328,7 @@ def main() -> None:
         combat = false
         ForeverBagMoverCancel.scripts.OnClick()
         SlashCmdList.FOREVERBAGMOVER('')
-        ForeverBagMoverGroup.scripts.OnClick(ForeverBagMoverGroup)
+        Click(ForeverBagMoverGroup)
         altDown = true
         handle.right, handle.top = 1915 - 52, 696
         handle.scripts.OnDragStart(handle)
@@ -479,7 +499,7 @@ def main() -> None:
         toggle.scripts.OnClick()
         assert(ForeverBagMoverArrangePanel:IsShown() and handle.alpha == 1)
         assert(handle.resize:IsShown())
-        assert(ForeverBagMoverFreeMove.text == 'Always movable: On')
+        assert(ForeverBagMoverFreeMove:GetChecked() == true)
         toggle.scripts.OnEnter(toggle)
         assert(GameTooltip.text == 'Save and close arrange panel')
         toggle.scripts.OnLeave()
@@ -495,9 +515,9 @@ def main() -> None:
         assert(handle:IsShown() and handle.alpha == 0)
 
         SlashCmdList.FOREVERBAGMOVER('')
-        ForeverBagMoverFreeMove.scripts.OnClick()
+        Click(ForeverBagMoverFreeMove)
         assert(ForeverBagMoverDB.freeMove == false)
-        assert(ForeverBagMoverFreeMove.text == 'Always movable: Off')
+        assert(ForeverBagMoverFreeMove:GetChecked() == false)
         ForeverBagMoverCancel.scripts.OnClick()
         assert(not handle:IsShown())
         handle.scripts.OnDragStart(handle)
@@ -546,22 +566,23 @@ def main() -> None:
         SlashCmdList.FOREVERBAGMOVER('buttons show')
         SlashCmdList.FOREVERBAGMOVER('')
         local visibility = ForeverBagMoverButtonsVisibility
-        assert(visibility.text == 'Bag buttons: Shown')
-        visibility.scripts.OnClick()
-        assert(ForeverBagMoverDB.hideButtons and visibility.text == 'Bag buttons: Hidden')
+        assert(visibility:GetChecked() == true)
+        Click(visibility)
+        assert(ForeverBagMoverDB.hideButtons and not visibility:GetChecked())
         assert(not handle.toggle:IsShown() and not handle.filter:IsShown())
         SlashCmdList.FOREVERBAGMOVER('cancel')
         assert(ForeverBagMoverDB.hideButtons, 'Visibility saves immediately, including Cancel')
         SlashCmdList.FOREVERBAGMOVER('')
-        assert(visibility.text == 'Bag buttons: Hidden')
+        assert(visibility:GetChecked() == false)
         combat = true
-        visibility.scripts.OnClick()
+        Click(visibility)
         assert(ForeverBagMoverDB.hideButtons, 'Menu setting is blocked in combat')
+        assert(visibility:GetChecked() == false, 'A change refused in combat restores the check mark')
         combat = false
         SlashCmdList.FOREVERBAGMOVER('buttons show')
-        assert(visibility.text == 'Bag buttons: Shown', 'Slash command updates the menu')
-        visibility.scripts.OnClick()
-        visibility.scripts.OnClick()
+        assert(visibility:GetChecked() == true, 'Slash command updates the menu')
+        Click(visibility)
+        Click(visibility)
         assert(not ForeverBagMoverDB.hideButtons and handle.toggle:IsShown())
         SlashCmdList.FOREVERBAGMOVER('done')
         assert(ForeverBagMoverMinimapButton == nil, 'Missing minimap must be harmless')
@@ -623,23 +644,102 @@ def main() -> None:
         assert(ForeverBagMoverArrangePanel:IsShown())
         assert(ForeverBagMoverDB.hideMinimap == false, 'Minimap icon defaults to shown')
         local minimapToggle = ForeverBagMoverMinimapVisibility
-        assert(minimapToggle.text == 'Minimap icon: Shown')
+        assert(minimapToggle:GetChecked() == true)
         SlashCmdList.FOREVERBAGMOVER('minimap hide')
         assert(ForeverBagMoverDB.hideMinimap and not launcher:IsShown(), 'Slash command hides the icon')
-        assert(minimapToggle.text == 'Minimap icon: Hidden', 'Slash command updates the menu')
+        assert(minimapToggle:GetChecked() == false, 'Slash command updates the menu')
         combat = true
-        minimapToggle.scripts.OnClick()
+        Click(minimapToggle)
         combat = false
         assert(not ForeverBagMoverDB.hideMinimap and launcher:IsShown(),
             'Menu toggle restores the icon, including in combat')
-        assert(minimapToggle.text == 'Minimap icon: Shown')
-        minimapToggle.scripts.OnClick()
+        assert(minimapToggle:GetChecked() == true)
+        Click(minimapToggle)
         SlashCmdList.FOREVERBAGMOVER('cancel')
         assert(ForeverBagMoverDB.hideMinimap and not launcher:IsShown(), 'Visibility saves immediately, including Cancel')
         SlashCmdList.FOREVERBAGMOVER('minimap show')
         assert(launcher:IsShown())
         SlashCmdList.FOREVERBAGMOVER('')
         SlashCmdList.FOREVERBAGMOVER('done')
+    """)
+    runtime.execute("""
+        local events = frames[3]
+        local panel = ForeverBagMoverArrangePanel
+        local registered = 0
+        for _, name in ipairs(UISpecialFrames) do
+            if name == 'ForeverBagMoverArrangePanel' then registered = registered + 1 end
+        end
+        assert(registered == 1, 'Escape closes the panel')
+
+        -- Escape hides the frame directly; the draft must not outlive it.
+        local saved = ForeverBagMoverDB.positions
+        local savedX = saved.bag0.x
+        SlashCmdList.FOREVERBAGMOVER('')
+        ForeverBagMoverColumn.scripts.OnClick()
+        panel:Hide()
+        assert(ForeverBagMoverDB.positions == saved and saved.bag0.x == savedX, 'Escape discards the draft')
+        assert(not frames[4].resize:IsShown(), 'Escape leaves arrange mode')
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(panel:IsShown())
+        panel.CloseButton.scripts.OnClick()
+        assert(not panel:IsShown() and not frames[4].resize:IsShown(), 'The close button leaves arrange mode')
+        assert(ForeverBagMoverDB.positions == saved, 'The close button discards the draft')
+
+        -- Combat and Alt-Z also hide the panel, but keep the draft.
+        SlashCmdList.FOREVERBAGMOVER('')
+        combat = true
+        events.scripts.OnEvent(events, 'PLAYER_REGEN_DISABLED')
+        assert(not panel:IsShown())
+        combat = false
+        events.scripts.OnEvent(events, 'PLAYER_REGEN_ENABLED')
+        assert(panel:IsShown() and frames[4].resize:IsShown(), 'The draft survives combat')
+        panel.scripts.OnHide(panel) -- A hidden parent leaves IsShown() true.
+        assert(frames[4].resize:IsShown(), 'Hiding the interface keeps the draft')
+
+        -- Dragging saves the window position at once, even with Cancel.
+        assert(panel.point[1] == 'TOP' and ForeverBagMoverDB.panelPosition == nil)
+        panel.scripts.OnDragStop(panel)
+        assert(ForeverBagMoverDB.panelPosition == nil, 'Nothing saves without a drag')
+        panel.scripts.OnDragStart(panel)
+        panel.left, panel.top = 40, 900
+        panel.scripts.OnDragStop(panel)
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        assert(ForeverBagMoverDB.panelPosition.x == 40 and ForeverBagMoverDB.panelPosition.y == 900)
+        assert(panel.point[1] == 'TOPLEFT' and panel.point[4] == 40 and panel.point[5] == 900)
+        events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+        assert(ForeverBagMoverDB.panelPosition.x == 40, 'The window position survives a reload')
+        ForeverBagMoverDB.panelPosition = {x = 'bad', y = 1}
+        events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+        assert(ForeverBagMoverDB.panelPosition == nil, 'An invalid window position is dropped')
+
+        -- The gap slider feeds the layout buttons, in steps of 4.
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(ForeverBagMoverSnap:GetChecked() == true and ForeverBagMoverGroup:GetChecked() == false)
+        local function RowGap(value)
+            ForeverBagMoverGap:SetValue(value)
+            ForeverBagMoverRow.scripts.OnClick()
+            local first, second = ContainerFrame1.point[4] * ContainerFrame1.scale,
+                ContainerFrame2.point[4] * ContainerFrame2.scale
+            return second - ContainerFrame2:GetWidth() * ContainerFrame2.scale - first
+        end
+        assert(math.abs(RowGap(0)) < 0.01)
+        assert(math.abs(RowGap(15) - 16) < 0.01, 'The gap rounds to a step of 4')
+        assert(math.abs(RowGap(8) - 8) < 0.01)
+        combat = true
+        Click(ForeverBagMoverSnap)
+        combat = false
+        assert(ForeverBagMoverSnap:GetChecked() == true, 'Snap cannot change in combat')
+
+        -- Without the dropdown template, the selectors cycle both ways.
+        ForeverBagMoverSharedDB.presets = {A = {}, B = {}, C = {}}
+        local select = ForeverBagMoverPresetSelect
+        select.scripts.OnClick(select, 'LeftButton')
+        assert(select.text == 'A' and ForeverBagMoverPresetName:GetText() == 'A')
+        select.scripts.OnClick(select, 'RightButton')
+        assert(select.text == 'C', 'Right-click goes back')
+        select.scripts.OnClick(select, 'LeftButton')
+        assert(select.text == 'A')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
     """)
     logging.basicConfig(level=logging.INFO)
     logging.info("Arrange-mode checks passed (mocked WoW APIs).")
@@ -689,7 +789,27 @@ def check_glue_and_keyring() -> None:
         function methods:CreateTexture()
             return setmetatable({scripts = {}, shown = true}, {__index = methods})
         end
-        function methods:CreateFontString() return self end
+        function methods:CreateFontString()
+            return setmetatable({scripts = {}, shown = true}, {__index = methods})
+        end
+        function methods:GetLeft() return self.left or 100 end
+        function methods:GetStringWidth() return 80 end
+        function methods:SetChecked(checked) self.checked = checked and true or false end
+        function methods:GetChecked() return self.checked end
+        function methods:SetValue(value)
+            self.value = value
+            if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, value) end
+        end
+        for _, name in ipairs({'EnableMouse', 'SetUserPlaced', 'SetHitRectInsets', 'SetOrientation',
+            'SetMinMaxValues', 'SetValueStep', 'SetObeyStepOnDrag', 'SetThumbTexture'}) do
+            methods[name] = function() end
+        end
+        UISpecialFrames = {}
+        -- The client flips a check button before running its click handler.
+        function Click(box)
+            box:SetChecked(not box:GetChecked())
+            box.scripts.OnClick(box)
+        end
         function methods:SetHeight(height) self.height = height end
         function methods:SetWidth(width) self.width = width end
         function methods:GetText() return self.text or '' end
@@ -724,6 +844,19 @@ def check_glue_and_keyring() -> None:
         ContainerFrame2 = Bag(-2, 150, 100) -- key ring
         NUM_CONTAINER_FRAMES = 2
         addonFrameStart = #frames
+        function DoesTemplateExist(name) return name == 'WowStyle1DropdownTemplate' end
+        function methods:SetupMenu(generator) self.generator = generator end
+        function methods:SetDefaultText(text) self.defaultText = text end
+        function methods:GenerateMenu()
+            local menu = {}
+            self.menuEntries = menu
+            self.generator(self, {
+                CreateTitle = function(_, text) menu[#menu + 1] = {title = text} end,
+                CreateRadio = function(_, text, isSelected, choose)
+                    menu[#menu + 1] = {text = text, isSelected = isSelected, choose = choose}
+                end,
+            })
+        end
         DEFAULT_CHAT_FRAME = {AddMessage = function() end}
         SlashCmdList = {}
         -- Blizzard's default: combined at the lower right, reagent bag stacked
@@ -873,10 +1006,23 @@ def check_glue_and_keyring() -> None:
 
         -- Presets saved in arrange mode keep the glue.
         SlashCmdList.FOREVERBAGMOVER('')
+        local presets, characters = ForeverBagMoverPresetSelect, ForeverBagMoverCharacterSelect
+        assert(presets.defaultText == 'No saved presets' and presets.menuEntries[1].title == 'No saved presets')
+        assert(characters.defaultText == 'No other characters yet', 'This character is not listed')
         ForeverBagMoverPresetName:SetText('Glued')
         ForeverBagMoverSavePreset.scripts.OnClick()
         local preset = ForeverBagMoverSharedDB.presets.Glued
         assert(preset.positions.bag5.glue and preset.positions.keyring.glue)
+        assert(#presets.menuEntries == 1 and presets.menuEntries[1].text == 'Glued'
+            and presets.menuEntries[1].isSelected(), 'A saved preset is listed and selected')
+        ForeverBagMoverSharedDB.presets.Bank = ForeverBagMoverPresets.Capture(
+            {combined = {x = 960, y = 540}}, 1920, 1080)
+        presets:GenerateMenu()
+        assert(presets.menuEntries[1].text == 'Bank' and not presets.menuEntries[1].isSelected())
+        presets.menuEntries[1].choose()
+        assert(presets.menuEntries[1].isSelected() and ForeverBagMoverPresetName:GetText() == 'Bank')
+        ForeverBagMoverLoadPreset.scripts.OnClick()
+        assert(ContainerFrameCombinedBags.point[4] == 960, 'Load previews the chosen preset')
         SlashCmdList.FOREVERBAGMOVER('cancel')
         -- Key ring with bags: opt-in, opens and closes with the combined bag.
         assert(ForeverBagMoverDB.keyringWithBags == false, 'Off by default')
@@ -917,9 +1063,9 @@ def check_glue_and_keyring() -> None:
         ContainerFrameCombinedBags:Show()
         SlashCmdList.FOREVERBAGMOVER('')
         local button = ForeverBagMoverKeyringWithBags
-        assert(button.text == 'Key ring with bags: On')
-        button.scripts.OnClick()
-        assert(ForeverBagMoverDB.keyringWithBags == false and button.text == 'Key ring with bags: Off')
+        assert(button:GetChecked() == true)
+        Click(button)
+        assert(ForeverBagMoverDB.keyringWithBags == false and button:GetChecked() == false)
         SlashCmdList.FOREVERBAGMOVER('cancel')
         assert(ForeverBagMoverDB.keyringWithBags == false, 'Setting saves immediately, including Cancel')
         local opened = toggles

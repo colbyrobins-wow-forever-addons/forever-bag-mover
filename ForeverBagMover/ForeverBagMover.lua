@@ -848,6 +848,7 @@ events:SetScript("OnEvent", function(_, event, name)
             ForeverBagMoverLayout.ValidMinimapAngle(ForeverBagMoverDB.minimapAngle)
         ForeverBagMoverDB.hideMinimap = ForeverBagMoverDB.hideMinimap == true
         ForeverBagMoverDB.keyringWithBags = ForeverBagMoverDB.keyringWithBags == true
+        if not HasPosition(ForeverBagMoverDB.panelPosition) then ForeverBagMoverDB.panelPosition = nil end
         ForeverBagMoverDB.x = nil
         ForeverBagMoverDB.y = nil
         ready = true
@@ -924,8 +925,8 @@ local function ResetLayout()
     Message("Default layout preview. Choose Done to save or Cancel to restore.")
 end
 
-local freeMoveButton
-local buttonsVisibilityButton
+-- Shows the current settings in the panel; does nothing until it is created.
+local SyncPanel = function() end
 
 local function SetButtonsHidden(hidden)
     if not ready then return end
@@ -934,24 +935,18 @@ local function SetButtonsHidden(hidden)
         return
     end
     ForeverBagMoverDB.hideButtons = hidden
-    if buttonsVisibilityButton then
-        buttonsVisibilityButton:SetText(hidden and "Bag buttons: Hidden" or "Bag buttons: Shown")
-    end
+    SyncPanel()
     Refresh()
     Message(hidden
         and "Bag buttons hidden. Use /fbm to arrange bags or /fbm buttons show to restore them."
         or "Bag buttons shown.")
 end
 
-local minimapVisibilityButton
-
 -- The launcher is not a protected frame, so this works in combat too.
 local function SetMinimapHidden(hidden)
     if not ready then return end
     ForeverBagMoverDB.hideMinimap = hidden
-    if minimapVisibilityButton then
-        minimapVisibilityButton:SetText(hidden and "Minimap icon: Hidden" or "Minimap icon: Shown")
-    end
+    SyncPanel()
     if minimapButton then
         if hidden then minimapButton:Hide() else minimapButton:Show() end
     end
@@ -960,8 +955,6 @@ local function SetMinimapHidden(hidden)
         or "Minimap icon shown.")
 end
 
-local keyringButton
-
 local function SetKeyringWithBags(enabled)
     if not ready then return end
     if InCombatLockdown() then
@@ -969,9 +962,7 @@ local function SetKeyringWithBags(enabled)
         return
     end
     ForeverBagMoverDB.keyringWithBags = enabled and true or false
-    if keyringButton then
-        keyringButton:SetText(enabled and "Key ring with bags: On" or "Key ring with bags: Off")
-    end
+    SyncPanel()
     SyncKeyring()
     Message(enabled and "The key ring now opens and closes with your bags."
         or "The key ring no longer opens with your bags.")
@@ -984,54 +975,221 @@ local function SetFreeMove(enabled)
     end
     StopAllDragging()
     ForeverBagMoverDB.freeMove = enabled and true or false
-    if freeMoveButton then
-        freeMoveButton:SetText(enabled and "Always movable: On" or "Always movable: Off")
-    end
+    SyncPanel()
     Refresh()
     Message(enabled and "Bags are always movable. Drag a bag's title to move it; it saves when you let go."
         or "Bags are locked. Use the padlock on the backpack to arrange them.")
 end
 
+local PANEL_NAME = "ForeverBagMoverArrangePanel"
+
+local function PlacePanel()
+    local position = ForeverBagMoverDB.panelPosition
+    panel:ClearAllPoints()
+    if HasPosition(position) then
+        panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", position.x, position.y)
+    else
+        panel:SetPoint("TOP", UIParent, "TOP", 0, -60)
+    end
+end
+
+-- The movable window frame: title bar, close button, and Escape to close.
+local function CreatePanelFrame()
+    -- Blizzard's titled window, or a plain one on clients without the template.
+    local framed, window = pcall(CreateFrame, "Frame", PANEL_NAME, UIParent, "BasicFrameTemplateWithInset")
+    panel = framed and window or CreateFrame("Frame", PANEL_NAME, UIParent)
+    panel:SetSize(380, 356)
+    panel:SetFrameStrata("DIALOG")
+    -- The bags' drag bars and padlocks share this strata; stay above them.
+    panel:SetFrameLevel(500)
+    if not framed then
+        local background = panel:CreateTexture(nil, "BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(0.05, 0.05, 0.05, 0.95)
+        AddControlBorder(panel)
+    end
+    local title = panel.TitleText
+    if not title then
+        title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOP", 0, -6)
+    end
+    title:SetText("Forever Bag Mover")
+    local close = panel.CloseButton
+    if not close then
+        close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", 0, 0)
+        panel.CloseButton = close
+    end
+    close:SetScript("OnClick", function() FinishArrange(false) end)
+
+    panel:SetMovable(true)
+    panel:SetClampedToScreen(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    local moving = false
+    local function StopMoving()
+        if not moving then return end
+        moving = false
+        panel:StopMovingOrSizing()
+        -- Saved here, not in the client's layout cache, which only restores
+        -- frames that exist at login.
+        panel:SetUserPlaced(false)
+        local position = {x = panel:GetLeft(), y = panel:GetTop()}
+        if HasPosition(position) then ForeverBagMoverDB.panelPosition = position end
+        PlacePanel()
+    end
+    panel:SetScript("OnDragStart", function()
+        moving = true
+        panel:StartMoving()
+    end)
+    panel:SetScript("OnDragStop", StopMoving)
+    -- Escape hides the panel directly, so cancel the draft here. Combat and
+    -- hiding the whole interface (Alt-Z) also hide it, but keep the draft.
+    panel:SetScript("OnHide", function(self)
+        StopMoving()
+        if draftPositions and not InCombatLockdown() and not self:IsShown() then FinishArrange(false) end
+    end)
+    table.insert(UISpecialFrames, PANEL_NAME)
+    PlacePanel()
+end
+
 local function CreatePanel()
     if panel then return end
-    panel = CreateFrame("Frame", "ForeverBagMoverArrangePanel", UIParent)
-    panel:SetSize(340, 374)
-    panel:SetPoint("TOP", UIParent, "TOP", 0, -60)
-    panel:SetFrameStrata("DIALOG")
-    local background = panel:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints()
-    background:SetColorTexture(0.05, 0.05, 0.05, 0.95)
-    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOP", 0, -10)
-    title:SetText("Arrange bags")
-    local function AddButton(name, text, x, action, y)
+    CreatePanelFrame()
+    -- Every control is placed by its left and top edge inside the panel.
+    local function Text(text, x, top, font)
+        local label = panel:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+        label:SetPoint("LEFT", panel, "TOPLEFT", x, top - 11)
+        label:SetText(text)
+        return label
+    end
+    -- The note says whether Cancel undoes what is below the heading.
+    local function Heading(text, note, top)
+        Text(text, 16, top, "GameFontNormal")
+        local detail = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        detail:SetPoint("RIGHT", panel, "TOPRIGHT", -16, top - 11)
+        detail:SetText(note)
+        local line = panel:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(1, 0.78, 0.3, 0.35)
+        line:SetSize(348, 1)
+        line:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, top - 20)
+    end
+    local function AddButton(name, text, x, top, width, action)
         local button = CreateFrame("Button", name, panel, "UIPanelButtonTemplate")
-        button:SetSize(100, 24)
-        button:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", x, y and (y + 32) or 12)
+        button:SetSize(width, 22)
+        button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, top)
         button:SetText(text)
         button:SetScript("OnClick", action)
         return button
     end
-    local nameBox = CreateFrame("EditBox", "ForeverBagMoverPresetName", panel, "InputBoxTemplate")
-    nameBox:SetSize(198, 24)
-    nameBox:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 18, 310)
-    nameBox:SetAutoFocus(false)
-    nameBox:SetMaxLetters(40)
-    nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    nameBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    local caption = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    caption:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 337)
-    caption:SetText("Preset name (saving replaces the same name)")
-    local presetChoice, characterChoice
-    local presetButton, characterButton
-    local function SelectNext(entries, selected, excluded)
-        local names = ForeverBagMoverPresets.Names(entries, excluded)
-        if #names == 0 then return nil end
-        for index, name in ipairs(names) do
-            if name == selected then return names[index % #names + 1] end
-        end
-        return names[1]
+    local syncs = {}
+    SyncPanel = function()
+        for _, sync in ipairs(syncs) do sync() end
     end
+    local function AddCheckbox(name, text, x, top, get, set)
+        local box = CreateFrame("CheckButton", name, panel, "UICheckButtonTemplate")
+        box:SetSize(24, 24)
+        box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, top)
+        local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("LEFT", box, "RIGHT", 2, 0)
+        label:SetText(text)
+        -- Clicking the label works too.
+        box:SetHitRectInsets(0, -(label:GetStringWidth() + 4), 0, 0)
+        local function Sync() box:SetChecked(get()) end
+        box:SetScript("OnClick", function(self)
+            set(self:GetChecked() and true or false)
+            -- A change refused in combat puts the check mark back.
+            Sync()
+        end)
+        table.insert(syncs, Sync)
+    end
+    -- A dropdown of names, or a button that cycles through them (right-click
+    -- goes back) on clients without the dropdown template.
+    local function AddPicker(name, top, names, prompt, empty, get, set)
+        if DoesTemplateExist and DoesTemplateExist("WowStyle1DropdownTemplate") then
+            local dropdown = CreateFrame("DropdownButton", name, panel, "WowStyle1DropdownTemplate")
+            dropdown:SetPoint("LEFT", panel, "TOPLEFT", 84, top - 11)
+            dropdown:SetWidth(196)
+            dropdown:SetupMenu(function(_, root)
+                if root.SetScrollMode then root:SetScrollMode(300) end
+                local choices = names()
+                if #choices == 0 then root:CreateTitle(empty) end
+                for _, choice in ipairs(choices) do
+                    root:CreateRadio(choice, function() return get() == choice end,
+                        function() set(choice) end, choice)
+                end
+            end)
+            table.insert(syncs, function()
+                dropdown:SetDefaultText(#names() > 0 and prompt or empty)
+                dropdown:GenerateMenu()
+            end)
+            return
+        end
+        local button
+        local function Sync() button:SetText(get() or (#names() > 0 and prompt or empty)) end
+        button = AddButton(name, "", 84, top, 196, function(_, mouseButton)
+            local choices = names()
+            if #choices == 0 then return end
+            local step = mouseButton == "RightButton" and -1 or 1
+            local selected = step == 1 and 0 or 1
+            for index, choice in ipairs(choices) do
+                if choice == get() then selected = index end
+            end
+            set(choices[(selected - 1 + step) % #choices + 1])
+            Sync()
+        end)
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        table.insert(syncs, Sync)
+    end
+
+    local function Arrange(mode)
+        if not draftPositions or InCombatLockdown() then return end
+        StopAllDragging()
+        local result = ForeverBagMoverLayout.Arrange(VisibleBags(), mode, spacing,
+            UIParent:GetWidth(), UIParent:GetHeight() - 28)
+        if not result then
+            Message("That layout will not fit on screen. Try Grid or a smaller gap.")
+            return
+        end
+        for key, position in pairs(result) do draftPositions[key] = position end
+        Refresh()
+        UpdateGlue(draftPositions, VisibleBags())
+    end
+    Heading("Arrange", "Preview until you click Done", -30)
+    AddButton("ForeverBagMoverRow", "Row", 16, -56, 68, function() Arrange("row") end)
+    AddButton("ForeverBagMoverColumn", "Column", 88, -56, 68, function() Arrange("column") end)
+    AddButton("ForeverBagMoverGrid", "Grid", 160, -56, 68, function() Arrange("grid") end)
+    local gapLabel = Text("", 240, -56)
+    local gap = CreateFrame("Slider", "ForeverBagMoverGap", panel)
+    gap:SetSize(78, 16)
+    gap:SetPoint("LEFT", panel, "TOPLEFT", 286, -67)
+    gap:SetOrientation("HORIZONTAL")
+    gap:SetMinMaxValues(0, 24)
+    gap:SetValueStep(4)
+    gap:SetObeyStepOnDrag(true)
+    gap:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    local track = gap:CreateTexture(nil, "BACKGROUND")
+    track:SetSize(78, 6)
+    track:SetPoint("CENTER")
+    track:SetColorTexture(0.25, 0.25, 0.3, 1)
+    gap:SetScript("OnValueChanged", function(_, value)
+        spacing = math.max(0, math.min(24, math.floor(value / 4 + 0.5) * 4))
+        gapLabel:SetText("Gap: " .. spacing)
+    end)
+    gap:SetValue(spacing)
+    AddCheckbox("ForeverBagMoverSnap", "Snap to edges", 14, -82, function() return snapping end, function(checked)
+        if InCombatLockdown() then return end
+        snapping = checked
+        ShowGuides()
+    end)
+    AddCheckbox("ForeverBagMoverGroup", "Move as group", 190, -82, function() return moveGroup end, function(checked)
+        if InCombatLockdown() then return end
+        StopAllDragging()
+        moveGroup = checked
+    end)
+    Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -106)
+
+    local presetChoice, characterChoice
     local function Preview(snapshot)
         if not draftPositions or InCombatLockdown() then return end
         local restored = ForeverBagMoverPresets.Restore(snapshot, UIParent:GetWidth(), UIParent:GetHeight())
@@ -1041,7 +1199,29 @@ local function CreatePanel()
         Relayout()
         Message("Layout preview loaded. Choose Done to keep it or Cancel to restore.")
     end
-    AddButton("ForeverBagMoverSavePreset", "Save preset", 228, function()
+    Heading("Saved layouts", "Presets are shared and save immediately", -132)
+    Text("Preset", 16, -158)
+    local nameBox = CreateFrame("EditBox", "ForeverBagMoverPresetName", panel, "InputBoxTemplate")
+    AddPicker("ForeverBagMoverPresetSelect", -158,
+        function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.presets) end,
+        "Choose a preset", "No saved presets",
+        function() return presetChoice end,
+        function(name)
+            presetChoice = name
+            nameBox:SetText(name)
+        end)
+    AddButton("ForeverBagMoverLoadPreset", "Load", 288, -158, 76, function()
+        if not presetChoice then Message("Choose a preset to load first.") return end
+        Preview(ForeverBagMoverSharedDB.presets[presetChoice])
+    end)
+    Text("Save as", 16, -186)
+    nameBox:SetSize(188, 22)
+    nameBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 91, -186)
+    nameBox:SetAutoFocus(false)
+    nameBox:SetMaxLetters(40)
+    nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    nameBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    AddButton("ForeverBagMoverSavePreset", "Save", 288, -186, 76, function()
         if not draftPositions or InCombatLockdown() then return end
         local name = ForeverBagMoverPresets.Name(nameBox:GetText())
         if not name then Message("Enter a preset name (1-40 characters; no | or control characters).") return end
@@ -1057,91 +1237,35 @@ local function CreatePanel()
         ForeverBagMoverSharedDB.presets[name] = ForeverBagMoverPresets.Capture(
             positions, UIParent:GetWidth(), UIParent:GetHeight())
         presetChoice = name
-        presetButton:SetText("Preset: " .. name)
+        SyncPanel()
         nameBox:ClearFocus()
         Message("Saved account-wide preset: " .. name)
-    end, 278)
-    presetButton = AddButton("ForeverBagMoverPresetSelect", "Preset: click to choose", 12, function(self)
-        presetChoice = SelectNext(ForeverBagMoverSharedDB.presets, presetChoice)
-        self:SetText(presetChoice and ("Preset: " .. presetChoice) or "No saved presets")
-        if presetChoice then nameBox:SetText(presetChoice) end
-    end, 246)
-    presetButton:SetWidth(208)
-    AddButton("ForeverBagMoverLoadPreset", "Load preset", 228, function()
-        if not presetChoice then Message("Click the preset selector to choose a preset.") return end
-        Preview(ForeverBagMoverSharedDB.presets[presetChoice])
-    end, 246)
-    characterButton = AddButton("ForeverBagMoverCharacterSelect", "Character: click to choose", 12, function(self)
-        characterChoice = SelectNext(ForeverBagMoverSharedDB.characters, characterChoice, CharacterKey())
-        self:SetText(characterChoice or "No other characters yet")
-    end, 214)
-    characterButton:SetWidth(208)
-    AddButton("ForeverBagMoverCopyCharacter", "Copy layout", 228, function()
+    end)
+    Text("Copy from", 16, -214)
+    AddPicker("ForeverBagMoverCharacterSelect", -214,
+        function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.characters, CharacterKey()) end,
+        "Choose a character", "No other characters yet",
+        function() return characterChoice end,
+        function(name) characterChoice = name end)
+    AddButton("ForeverBagMoverCopyCharacter", "Copy", 288, -214, 76, function()
         if not characterChoice then Message("Log into an alt with this version, then choose it here.") return end
         Preview(ForeverBagMoverSharedDB.characters[characterChoice])
-    end, 214)
-    local libraryHint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    libraryHint:SetPoint("BOTTOM", panel, "BOTTOM", 0, 217)
-    libraryHint:SetText("Click selectors to cycle. Presets are shared across characters.")
-    local function Arrange(mode)
-        if not draftPositions or InCombatLockdown() then return end
-        StopAllDragging()
-        local result = ForeverBagMoverLayout.Arrange(VisibleBags(), mode, spacing,
-            UIParent:GetWidth(), UIParent:GetHeight() - 28)
-        if not result then
-            Message("That layout will not fit on screen. Try Grid or a smaller gap.")
-            return
-        end
-        for key, position in pairs(result) do draftPositions[key] = position end
-        Refresh()
-        UpdateGlue(draftPositions, VisibleBags())
-    end
-    AddButton("ForeverBagMoverRow", "Row", 12, function() Arrange("row") end, 140)
-    AddButton("ForeverBagMoverColumn", "Column", 120, function() Arrange("column") end, 140)
-    AddButton("ForeverBagMoverGrid", "Grid", 228, function() Arrange("grid") end, 140)
-    AddButton("ForeverBagMoverSnap", "Snap: On", 12, function(self)
-        if InCombatLockdown() then return end
-        snapping = not snapping
-        self:SetText(snapping and "Snap: On" or "Snap: Off")
-        ShowGuides()
-    end, 108)
-    AddButton("ForeverBagMoverGroup", "Group: Off", 120, function(self)
-        if InCombatLockdown() then return end
-        StopAllDragging()
-        moveGroup = not moveGroup
-        self:SetText(moveGroup and "Group: On" or "Group: Off")
-    end, 108)
-    AddButton("ForeverBagMoverGap", "Gap: 8", 228, function(self)
-        if InCombatLockdown() then return end
-        spacing = (spacing + 4) % 28
-        self:SetText("Gap: " .. spacing)
-    end, 108)
-    local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("BOTTOM", panel, "BOTTOM", 0, 110)
-    hint:SetText("Drag a bag corner to resize. Hold Alt to bypass snapping.")
-    freeMoveButton = AddButton("ForeverBagMoverFreeMove",
-        FreeMove() and "Always movable: On" or "Always movable: Off", 12, function()
-            SetFreeMove(not FreeMove())
-        end, 46)
-    freeMoveButton:SetWidth(154)
-    keyringButton = AddButton("ForeverBagMoverKeyringWithBags",
-        ForeverBagMoverDB.keyringWithBags and "Key ring with bags: On" or "Key ring with bags: Off", 174, function()
-            SetKeyringWithBags(not ForeverBagMoverDB.keyringWithBags)
-        end, 46)
-    keyringButton:SetWidth(154)
-    buttonsVisibilityButton = AddButton("ForeverBagMoverButtonsVisibility",
-        ForeverBagMoverDB.hideButtons and "Bag buttons: Hidden" or "Bag buttons: Shown", 12, function()
-            SetButtonsHidden(not ForeverBagMoverDB.hideButtons)
-        end, 14)
-    buttonsVisibilityButton:SetWidth(154)
-    minimapVisibilityButton = AddButton("ForeverBagMoverMinimapVisibility",
-        ForeverBagMoverDB.hideMinimap and "Minimap icon: Hidden" or "Minimap icon: Shown", 174, function()
-            SetMinimapHidden(not ForeverBagMoverDB.hideMinimap)
-        end, 14)
-    minimapVisibilityButton:SetWidth(154)
-    AddButton("ForeverBagMoverDone", "Done", 12, function() FinishArrange(true) end)
-    AddButton("ForeverBagMoverCancel", "Cancel", 120, function() FinishArrange(false) end)
-    AddButton("ForeverBagMoverReset", "Reset layout", 228, ResetLayout)
+    end)
+
+    Heading("Settings", "Saved immediately; Cancel does not undo", -242)
+    AddCheckbox("ForeverBagMoverFreeMove", "Always movable", 14, -266, FreeMove, SetFreeMove)
+    AddCheckbox("ForeverBagMoverKeyringWithBags", "Key ring with bags", 190, -266,
+        function() return ForeverBagMoverDB.keyringWithBags end, SetKeyringWithBags)
+    AddCheckbox("ForeverBagMoverButtonsVisibility", "Show bag buttons", 14, -290,
+        function() return not ForeverBagMoverDB.hideButtons end,
+        function(checked) SetButtonsHidden(not checked) end)
+    AddCheckbox("ForeverBagMoverMinimapVisibility", "Show minimap icon", 190, -290,
+        function() return not ForeverBagMoverDB.hideMinimap end,
+        function(checked) SetMinimapHidden(not checked) end)
+
+    AddButton("ForeverBagMoverReset", "Reset layout", 16, -322, 104, ResetLayout)
+    AddButton("ForeverBagMoverCancel", "Cancel", 196, -322, 82, function() FinishArrange(false) end)
+    AddButton("ForeverBagMoverDone", "Done", 282, -322, 82, function() FinishArrange(true) end)
 end
 
 BeginArrange = function()
@@ -1154,6 +1278,7 @@ BeginArrange = function()
     end
     RememberCharacter()
     CreatePanel()
+    SyncPanel()
     if OpenAllBags then OpenAllBags() elseif OpenBackpack then OpenBackpack() end
     Refresh()
     Message(FreeMove() and "Arrange mode. Drag titles or corners, then choose Done to save."

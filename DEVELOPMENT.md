@@ -52,6 +52,35 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## Current work — 2026-12-28
+
+### Combined or separate bags checkbox (removed)
+
+- Built and removed the same day at the user's request, before any in-game test.
+  It set the client's `combinedBags` CVar. `USE_COMBINED_BAGS_CHANGED` is
+  documented as a synchronous event, so Blizzard's handler may store a tainted
+  bag style and block item use until a UI reload. The bag's own portrait menu
+  switches without that risk.
+
+### Settings panel redesign
+
+- The `/fbm` panel is now a movable Blizzard-style window with a close button
+  and Escape support, section headings, checkboxes, a gap slider, and dropdowns
+  for presets and characters. Close and Escape cancel the draft; combat and
+  hiding the interface keep it. Slash commands and existing saved data are
+  unchanged; `panelPosition` is a new per-character saved value.
+- Clients without `WowStyle1DropdownTemplate` get cycling buttons (right-click
+  goes back), and without `BasicFrameTemplateWithInset` a plain window.
+- Base commit 3976d8c, uncommitted edits to `ForeverBagMover/ForeverBagMover.lua`,
+  `tests/check_addon.py`, `.luacheckrc`, `README.md`, `CHANGELOG.md`, and this file.
+- `python tests/check_addon.py` passed locally and `git diff --check` is clean;
+  luacheck was not run (Docker not running).
+- User accepted the panel design on 2026-12-28 and asked to commit it. No
+  in-game results were reported for: both dropdowns with several entries and a
+  40-character preset name, the window position after `/reload`, Escape, the
+  close button, entering combat with the panel open, and Alt-Z.
+- No version change.
+
 ## Current work — 2026-12-20
 
 ### Minimap icon closes the settings panel
