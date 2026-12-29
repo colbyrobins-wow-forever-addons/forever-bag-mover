@@ -146,6 +146,17 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## New settings panel, ready-made layouts, and preset tools (0.10.0)
+
+- The `/fbm` panel is a movable window with checkboxes, a Gap slider, and
+  dropdowns. Its close button and Escape work like Cancel.
+- Seven ready-made layouts for separate bags in the **Layout** dropdown.
+- Presets can be deleted, the **Preset** box shows the one your bags match, and
+  presets remember which bag style they belong to.
+- The reagent bag and key ring keep a separate spot for each bag style.
+- The controls now hide in combat, and the drag bar stays on its bag at the
+  screen edges.
+
 ## Minimap icon closes the panel (0.9.2)
 
 - Click the minimap icon while the settings panel is open to save your layout

@@ -1,6 +1,6 @@
 # CurseForge upload kit
 
-Current prepared release: **0.9.2**. Follow `../DEVELOPMENT.md` for development,
+Current prepared release: **0.10.0**. Follow `../DEVELOPMENT.md` for development,
 in-game acceptance, and release preparation. Public upload is a separate step.
 
 ## Automated upload
@@ -60,7 +60,7 @@ Help me update the existing CurseForge World of Warcraft addon project "Forever 
 ## Announcement copy
 
 ```text
-Forever Bag Mover 0.8.0 for WoW Forever adds a movable, hideable minimap button that opens the settings panel, plus an option to hide the padlock and filter buttons on your bags (/fbm buttons hide). Available on CurseForge: [paste project link]
+Forever Bag Mover 0.10.0 for WoW Forever adds a redesigned settings window, seven ready-made layouts for separate bags, and easier presets you can now delete. The reagent bag and key ring also remember their own spots for separate and combined bags. Available on CurseForge: [paste project link]
 ```
 
 ## References

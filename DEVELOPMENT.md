@@ -52,6 +52,18 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-28: Release preparation 0.10.0
+
+- At the user's request ("deploy 0.10.0"). Minor version for new features.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.10.0.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`. Runtime Lua
+  files are unchanged from `74b8f84`, which the user accepted in game; only the
+  TOC version changed. In-game results are recorded in the entries below. The
+  user did not mention whether a preset now deletes with one click on
+  **Confirm?**.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed.
+
 ## Current work — 2026-12-28
 
 ### Warning for presets of the other bag style

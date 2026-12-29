@@ -13,6 +13,8 @@ layout for combined bags. Existing saved positions migrate automatically.
 - **Reagent bag stays attached.** Bags touching the combined backpack, such as
   the reagent bag, are glued to it: they move and resize with it and stay in
   place after reloads, relogs, and presets. Drag a bag away to unglue it.
+- **Two bag styles.** Separate bags and the combined bag each keep their own
+  layout, including the reagent bag and key ring.
 - **Movable key ring.** Move and save the key ring like any other bag, and
   optionally have it open and close with your bags (**Key ring with bags**).
 - **Minimap button.** Click the bag icon on the minimap to open the settings
@@ -29,10 +31,14 @@ layout for combined bags. Existing saved positions migrate automatically.
   on-screen alignment guides. Hold **Alt** to bypass snapping temporarily.
 - **Row / Column / Grid layouts.** One click to arrange all currently open
   bags, with adjustable spacing.
+- **Ready-made layouts for separate bags.** Pick Classic Stack, Bottom Row,
+  Corner Block, L-Shape, Split Sides, One Apart, or Center Grid from a dropdown.
 - **Reset layout.** Instantly preview Blizzard's default position and default
   (100%) size for every bag. Keep it with Done or back out with Cancel.
 - **Presets.** Save named layouts to an account-wide library and load them on
-  any character. Copy another character's last saved layout directly.
+  any character. The panel shows which preset your bags match and warns you
+  about presets for the other bag style. Copy another character's last saved
+  layout directly.
 - **Item filtering.** A funnel icon next to the search box filters to Food,
   Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
 - Everything is a safe preview until you confirm it - Cancel always restores
