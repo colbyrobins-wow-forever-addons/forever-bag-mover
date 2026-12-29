@@ -65,6 +65,11 @@ def main() -> None:
             methods[name] = function() end
         end
         UISpecialFrames = {}
+        cvars = {}
+        function GetCVarBool(name) return cvars[name] or false end
+        now = 100
+        function GetTime() return now end
+        function methods:IsVisible() return self.shown end
         -- The client flips a check button before running its click handler.
         function Click(box)
             box:SetChecked(not box:GetChecked())
@@ -91,6 +96,19 @@ def main() -> None:
             if name then _G[name] = frame end
             table.insert(frames, frame)
             return frame
+        end
+        cursorX, cursorY = 0, 0
+        function GetCursorPosition() return cursorX, cursorY end
+        -- Moves the cursor to where the dragged bag's top-right corner goes to x, y.
+        function CursorTo(handle, x, y)
+            local origin = handle.dragOrigin
+            cursorX, cursorY = origin.cursorX + x - origin.x, origin.cursorY + y - origin.y
+        end
+        function Drag(handle, x, y)
+            handle.scripts.OnDragStart(handle)
+            CursorTo(handle, x, y)
+            handle.scripts.OnUpdate(handle)
+            handle.scripts.OnDragStop(handle)
         end
         GameTooltip = CreateFrame()
         function GameTooltip:SetOwner(owner) self.owner = owner end
@@ -181,11 +199,7 @@ def main() -> None:
         assert(not GameTooltip:IsShown())
         assert(handle.toggle.shackle.height == 3)
         assert(handle:IsShown() and ForeverBagMoverArrangePanel:IsShown())
-        handle.right = 848
-        handle.top = 696
-        handle.scripts.OnDragStart(handle)
-        handle.scripts.OnUpdate(handle)
-        handle.scripts.OnDragStop(handle)
+        Drag(handle, 900, 700)
         assert(ContainerFrame1.point[4] == 900)
         assert(ForeverBagMoverDB.positions.bag0.x == 600, 'Draft must not save early')
         SlashCmdList.FOREVERBAGMOVER('')
@@ -193,8 +207,7 @@ def main() -> None:
         assert(ContainerFrame1.point[4] == 600)
         assert(not handle:IsShown() and not ForeverBagMoverArrangePanel:IsShown())
         SlashCmdList.FOREVERBAGMOVER('')
-        handle.scripts.OnDragStart(handle)
-        handle.scripts.OnDragStop(handle)
+        Drag(handle, 900, 700)
         handle.toggle.scripts.OnClick()
         assert(handle.toggle:IsShown() and handle.toggle.shackle.height == 7)
         assert(ForeverBagMoverDB.positions.bag0.x == 900)
@@ -239,10 +252,7 @@ def main() -> None:
         handle.toggle.scripts.OnClick()
         assert(handle:IsShown() and second:IsShown())
         assert(handle.toggle.shackle.height == 3 and not second.toggle:IsShown())
-        second.right = 1170
-        second.top = 796
-        second.scripts.OnDragStart(second)
-        second.scripts.OnDragStop(second)
+        Drag(second, 1200, 800)
         assert(ForeverBagMoverDB.positions.bag1 == nil)
         assert(ContainerFrame1.point[4] == 900)
         SlashCmdList.FOREVERBAGMOVER('done')
@@ -286,6 +296,68 @@ def main() -> None:
         local grid = geometry.Arrange(bags, 'grid', 8, 1920, 1052)
         assert(grid.bag2.y == grid.bag0.y - 300 - 8)
         assert(geometry.Arrange(bags, 'row', 8, 300, 400) == nil)
+        -- Ready-made layouts: backpack, bags 1-4, and the reagent bag.
+        local six = {}
+        for index = 0, 5 do six[index + 1] = {key = 'bag' .. index, x = 0, y = 0, w = 200, h = 200 + index * 10} end
+        local function Design(name, set, width, height)
+            return geometry.Design(set or six, name, 8, width or 1920, height or 1052, 50, 85)
+        end
+        for _, name in ipairs(geometry.Designs) do
+            assert(Design(name), name .. ' fits a normal screen')
+            assert(Design(name, nil, 500, 300) == nil, name .. ' refuses a tiny screen')
+            assert(next(Design(name, {})) == nil, name .. ' accepts no bags')
+        end
+        assert(Design('Nonsense') == nil)
+        local d = Design('Classic Stack')
+        assert(d.bag0.x == 1870 and d.bag0.y - 200 == 85 and d.bag3.x == 1870)
+        assert(d.bag1.y - 210 == d.bag0.y + 8, 'Classic Stack fills upward')
+        assert(d.bag4.x == 1870 - 208 and d.bag4.y - 240 == 85, 'A full column continues to the left')
+        assert(d.bag5.x == d.bag4.x and d.bag5.y - 250 == d.bag4.y + 8)
+        d = Design('One Apart')
+        assert(d.bag5.x - 200 == 10 and d.bag5.y - 250 == 85, 'The last bag sits alone on the left')
+        assert(d.bag0.x == 1870 and d.bag4.x == 1870 - 208)
+        d = Design('One Apart', {six[1], six[2], {key = 'keyring', x = 0, y = 0, w = 100, h = 90}})
+        assert(d.bag1.x == 210 and d.keyring.x == 1870, 'The key ring stays with the stack')
+        assert(Design('One Apart', {six[1]}).bag0.x == 1870, 'A single bag stays on the right')
+        -- Right-side bars count wherever they are; other bars do not.
+        local function Bars(...)
+            local bars = {}
+            for index, bar in ipairs({...}) do
+                bars[index] = {left = bar[1], right = bar[1] + bar[2], w = bar[2], h = bar[3]}
+            end
+            return geometry.RightBarWidth(bars, 1920)
+        end
+        assert(Bars() == 0)
+        assert(Bars({1870, 40, 500}, {1700, 40, 500}) == 220, 'The bar farthest in decides')
+        assert(Bars({1500, 400, 40}) == 0, 'Horizontal bars are ignored')
+        assert(Bars({100, 40, 500}) == 0 and Bars({1300, 40, 500}) == 0, 'Bars elsewhere are ignored')
+        d = Design('Bottom Row')
+        assert(d.bag0.x == 1870 and d.bag0.y - 200 == 85, 'Clears the right and bottom action bars')
+        assert(d.bag1.x == 1870 - 208 and d.bag5.x == 1870 - 5 * 208 and d.bag5.y - 250 == 85)
+        d = Design('Corner Block')
+        assert(d.bag2.x == 1870 - 416 and d.bag3.x == 1870)
+        assert(d.bag3.y - 230 == 85 + 220 + 8, 'The second row clears the tallest bag below')
+        d = Design('L-Shape')
+        assert(d.bag2.x == 1870 and d.bag1.y - 210 == d.bag0.y + 8 and d.bag2.y - 220 == d.bag1.y + 8)
+        assert(d.bag3.x == 1870 - 208 and d.bag3.y - 230 == 85 and d.bag5.x == 1870 - 3 * 208)
+        d = Design('Split Sides')
+        assert(d.bag2.x == 1870 and d.bag3.x - 200 == 10 and d.bag3.y - 230 == 85)
+        assert(d.bag5.x - 200 == 10 and d.bag5.y > d.bag4.y)
+        d = Design('Center Grid')
+        assert(d.bag0.y == d.bag2.y and d.bag3.x == d.bag0.x and d.bag3.y == d.bag0.y - 220 - 8)
+        assert(d.bag0.x - 200 == 1920 - d.bag2.x, 'Centered sideways')
+        assert(1052 - d.bag0.y == d.bag5.y - 250, 'Centered up and down')
+        -- A wider bag up the column pushes the L-Shape row clear of it.
+        six[2].w = 300
+        assert(Design('L-Shape').bag3.x == 1870 - 308)
+        six[2].w = 200
+        -- Missing bags close up, and the key ring always goes last.
+        local few = {six[1], six[3], six[4], {key = 'keyring', x = 0, y = 0, w = 100, h = 90}}
+        d = Design('Split Sides', few)
+        assert(d.bag0.x == 1870 and d.bag2.x == 1870 and d.bag3.x == 210 and d.keyring.x == 110)
+        d = Design('Split Sides', {six[1], six[2], few[4]})
+        assert(d.bag0.x == 1870 and d.bag1.x == 210, 'The key ring does not count toward the halves')
+
         local moved = geometry.Translate(bags, -1000, 1000, 1920, 1052)
         assert(moved.bag0.x == 200 and moved.bag0.y == 1052)
         assert(moved.bag1.x - moved.bag0.x == 208)
@@ -310,11 +382,7 @@ def main() -> None:
         local handle = frames[4]
         local firstX, firstY = ContainerFrame1.point[4], ContainerFrame1.point[5]
         local secondX, secondY = ContainerFrame2.point[4], ContainerFrame2.point[5]
-        handle.right = firstX - 52 + 40
-        handle.top = firstY - 4 - 50
-        handle.scripts.OnDragStart(handle)
-        handle.scripts.OnUpdate(handle)
-        handle.scripts.OnDragStop(handle)
+        Drag(handle, firstX + 40, firstY - 50)
         assert(ContainerFrame1.point[4] == firstX + 40)
         assert(ContainerFrame2.point[4] == secondX + 40)
         assert(ContainerFrame2.point[5] == secondY - 50)
@@ -330,8 +398,8 @@ def main() -> None:
         SlashCmdList.FOREVERBAGMOVER('')
         Click(ForeverBagMoverGroup)
         altDown = true
-        handle.right, handle.top = 1915 - 52, 696
         handle.scripts.OnDragStart(handle)
+        CursorTo(handle, 1915, 700)
         handle.scripts.OnUpdate(handle)
         assert(ContainerFrame1.point[4] == 1915, 'Alt must bypass the screen-edge snap')
         altDown = false
@@ -361,6 +429,7 @@ def main() -> None:
         ForeverBagMoverPresetName:SetText('Questing')
         ForeverBagMoverSavePreset.scripts.OnClick()
         assert(ForeverBagMoverSharedDB.presets.Questing.version == 1)
+        assert(ForeverBagMoverPresetName:GetText() == '', 'Saving clears the name box')
         assert(ForeverBagMoverDB.positions.bag0.x == previous)
         ForeverBagMoverCancel.scripts.OnClick()
         SlashCmdList.FOREVERBAGMOVER('')
@@ -385,6 +454,8 @@ def main() -> None:
         ForeverBagMoverPresetName:SetText('Blocked')
         ForeverBagMoverSavePreset.scripts.OnClick()
         assert(ForeverBagMoverSharedDB.presets.Blocked == nil)
+        assert(ForeverBagMoverPresetName:GetText() == 'Blocked', 'A refused save keeps the typed name')
+        ForeverBagMoverPresetName:SetText('')
         ForeverBagMoverLoadPreset.scripts.OnClick()
         assert(ContainerFrame1.point[4] == 960)
         combat = false
@@ -473,8 +544,8 @@ def main() -> None:
         assert(handle.scripts.OnEnter == nil, 'Hovering does not reveal the free-move bar')
 
         altDown = true
-        handle.right, handle.top = 1000, 600
         handle.scripts.OnDragStart(handle)
+        CursorTo(handle, 1078, 604)
         assert(handle.dragging and handle.alpha == 0, 'Free-move dragging shows no bar')
         handle.scripts.OnUpdate(handle)
         handle.scripts.OnDragStop(handle)
@@ -504,9 +575,7 @@ def main() -> None:
         assert(GameTooltip.text == 'Save and close arrange panel')
         toggle.scripts.OnLeave()
         altDown = true
-        handle.right, handle.top = 900, 600
-        handle.scripts.OnDragStart(handle)
-        handle.scripts.OnDragStop(handle)
+        Drag(handle, 978, 604)
         altDown = false
         assert(ForeverBagMoverDB.positions.bag0.x == 1078, 'Arrange mode still drafts')
         ForeverBagMoverCancel.scripts.OnClick()
@@ -730,15 +799,79 @@ def main() -> None:
         combat = false
         assert(ForeverBagMoverSnap:GetChecked() == true, 'Snap cannot change in combat')
 
+        -- Picking a ready-made layout previews it at once.
+        EditModeUtil = {GetRightActionBarWidth = function() return 40 end}
+        local design, before = ForeverBagMoverDesign, ForeverBagMoverDB.positions.bag0.x
+        assert(design.text == 'Choose a layout')
+        design.scripts.OnClick(design, 'LeftButton')
+        assert(design.text == 'Classic Stack')
+        local function Right(frame) return frame.point[4] * frame.scale end
+        assert(math.abs(Right(ContainerFrame1) - 1870) < 0.01, 'Clears the right action bars')
+        assert(math.abs(Right(ContainerFrame2) - 1870) < 0.01)
+        -- A right-side bar moved inward pushes the bags farther left.
+        MultiBarRight = CreateFrame()
+        MultiBarRight.left, MultiBarRight.width, MultiBarRight.height, MultiBarRight.scale = 850, 20, 250, 2
+        design.scripts.OnClick(design, 'LeftButton')
+        assert(design.text == 'Bottom Row')
+        assert(math.abs(Right(ContainerFrame1) - 1690) < 0.01, 'Clears a bar moved in Edit Mode, at its own scale')
+        MultiBarRight:Hide()
+        design.scripts.OnClick(design, 'RightButton')
+        design.scripts.OnClick(design, 'LeftButton')
+        assert(math.abs(Right(ContainerFrame1) - 1870) < 0.01, 'Hidden bars take no room')
+        assert(math.abs(Right(ContainerFrame2) - (1870 - 300 - 8)) < 0.01, 'Uses bag sizes and the gap')
+        assert(ForeverBagMoverDB.positions.bag0.x == before, 'A ready-made layout stays a preview')
+        ForeverBagMoverRow.scripts.OnClick()
+        assert(design.text == 'Choose a layout', 'Another layout clears the choice')
+        design.scripts.OnClick(design, 'RightButton')
+        assert(design.text == 'Center Grid')
+        local held = Right(ContainerFrame1)
+        UIParent.width = 400
+        design.scripts.OnClick(design, 'RightButton')
+        UIParent.width = 1920
+        assert(design.text == 'Center Grid' and Right(ContainerFrame1) == held, 'A layout that cannot fit changes nothing')
+        combat = true
+        design.scripts.OnClick(design, 'LeftButton')
+        combat = false
+        assert(design.text == 'Center Grid', 'Combat blocks layouts')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        assert(ForeverBagMoverDB.positions.bag0.x == before)
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(design.text == 'Choose a layout', 'A new draft starts without a choice')
+
         -- Without the dropdown template, the selectors cycle both ways.
         ForeverBagMoverSharedDB.presets = {A = {}, B = {}, C = {}}
         local select = ForeverBagMoverPresetSelect
         select.scripts.OnClick(select, 'LeftButton')
-        assert(select.text == 'A' and ForeverBagMoverPresetName:GetText() == 'A')
+        assert(select.text == 'A' and ForeverBagMoverPresetName:GetText() == '', 'Picking a preset leaves the name box alone')
         select.scripts.OnClick(select, 'RightButton')
         assert(select.text == 'C', 'Right-click goes back')
         select.scripts.OnClick(select, 'LeftButton')
         assert(select.text == 'A')
+
+        -- Deleting a preset takes a second, separate click.
+        local presets, delete = ForeverBagMoverSharedDB.presets, ForeverBagMoverDeletePreset
+        local function Delete() delete.scripts.OnClick(delete) end
+        Delete()
+        assert(presets.A and delete.text == 'Confirm?', 'The first click only asks')
+        now = now + 0.2
+        Delete()
+        assert(presets.A, 'A double-click does not delete')
+        now = now + 1
+        delete.scripts.OnLeave(delete)
+        assert(delete.text == 'Delete')
+        Delete()
+        assert(presets.A, 'Leaving the button calls it off')
+        select.scripts.OnClick(select, 'LeftButton')
+        now = now + 1
+        Delete()
+        assert(select.text == 'B' and presets.A and presets.B, 'Picking another preset asks again')
+        now = now + 0.4 -- A quick but deliberate second click counts.
+        Delete()
+        assert(presets.B == nil and presets.A and presets.C, 'The second click deletes only that preset')
+        assert(delete.text == 'Delete' and select.text == 'Choose a preset')
+        now = now + 1
+        Delete()
+        assert(delete.text == 'Delete' and presets.A and presets.C, 'Nothing chosen, nothing deleted')
         SlashCmdList.FOREVERBAGMOVER('cancel')
     """)
     logging.basicConfig(level=logging.INFO)
@@ -805,6 +938,11 @@ def check_glue_and_keyring() -> None:
             methods[name] = function() end
         end
         UISpecialFrames = {}
+        cvars = {}
+        function GetCVarBool(name) return cvars[name] or false end
+        now = 100
+        function GetTime() return now end
+        function methods:IsVisible() return self.shown end
         -- The client flips a check button before running its click handler.
         function Click(box)
             box:SetChecked(not box:GetChecked())
@@ -828,6 +966,19 @@ def check_glue_and_keyring() -> None:
             if name then _G[name] = frame end
             table.insert(frames, frame)
             return frame
+        end
+        cursorX, cursorY = 0, 0
+        function GetCursorPosition() return cursorX, cursorY end
+        -- Moves the cursor to where the dragged bag's top-right corner goes to x, y.
+        function CursorTo(handle, x, y)
+            local origin = handle.dragOrigin
+            cursorX, cursorY = origin.cursorX + x - origin.x, origin.cursorY + y - origin.y
+        end
+        function Drag(handle, x, y)
+            handle.scripts.OnDragStart(handle)
+            CursorTo(handle, x, y)
+            handle.scripts.OnUpdate(handle)
+            handle.scripts.OnDragStop(handle)
         end
         GameTooltip = CreateFrame()
         function GameTooltip:SetOwner(owner) self.owner = owner end
@@ -917,12 +1068,30 @@ def check_glue_and_keyring() -> None:
             keyring = {x = 100, y = 200}}, 1920, 1080)
         assert(snapshot.positions.keyring, 'Presets keep the key ring')
         local restored = presets.Restore(snapshot, 1920, 1080)
-        assert(restored.bag5.glue.dy == 208, 'Glue offsets are kept in UI pixels')
+        assert(restored['combined-bag5'].glue.dy == 208, 'Glue offsets are kept in UI pixels')
+        assert(restored.bag5.x == 960 and restored.bag5.glue == nil, 'Older presets serve both bag styles')
+        local again = presets.Restore(presets.Capture(restored, 1920, 1080), 1920, 1080)
+        assert(again['combined-bag5'].glue.dy == 208 and again.bag5.glue == nil)
+        assert(not next(presets.Capture({['combined-nope'] = {x = 1, y = 1}}, 1920, 1080).positions))
+        local function Beside(w, h, ...)
+            local x, y = geometry.Beside(w, h, {...}, 1920, 1052)
+            return x .. ',' .. y
+        end
+        local middle, edge = {x = 1000, y = 700, w = 400, h = 500}, {x = 450, y = 700, w = 400, h = 500}
+        assert(Beside(200, 150, middle) == '589,350', 'Left of the combined bag, bottoms level')
+        assert(Beside(200, 150, edge) == '661,350', 'Right of it when the left has no room')
+        assert(Beside(100, 80, middle, {x = 589, y = 350, w = 200, h = 150}) == '378,280', 'Past a taken spot')
+        assert(Beside(100, 80, edge, {x = 661, y = 350, w = 200, h = 150}) == '772,280')
+        assert(Beside(100, 80, middle, {x = 200, y = 900, w = 100, h = 100}) == '589,280', 'A bag far away is not in the way')
+        local wide = {x = 1900, y = 700, w = 1880, h = 500}
+        assert(Beside(200, 150, wide) == '1900,861', 'Above when neither side has room')
+        assert(Beside(200, 150, {x = 1900, y = 1040, w = 1880, h = 500}) == '1900,529', 'Below as a last resort')
         assert(restored.keyring.x == 100 and restored.keyring.glue == nil)
         snapshot.positions.bag5.glue = {h = 'nope'}
         assert(presets.Restore(snapshot, 1920, 1080).bag5.glue == nil, 'Invalid glue is dropped')
     ''')
     runtime.execute('''
+        cvars.combinedBags = true
         ForeverBagMoverDB = {freeMove = true}
         local events = frames[addonFrameStart + 1]
         events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
@@ -936,31 +1105,25 @@ def check_glue_and_keyring() -> None:
         local combinedHandle = HandleFor(ContainerFrameCombinedBags)
         local reagentHandle = HandleFor(ContainerFrame1)
         local keyringHandle = HandleFor(ContainerFrame2)
-        local function Drag(handle, inset, x, y)
-            handle.right, handle.top = x - inset, y - 4
-            handle.scripts.OnDragStart(handle)
-            handle.scripts.OnUpdate(handle)
-            handle.scripts.OnDragStop(handle)
-        end
         local positions = ForeverBagMoverDB.positions
         assert(ContainerFrame1.point[2] == ContainerFrameCombinedBags, 'Blizzard stacks the reagent bag')
 
         -- Moving the combined bag brings the reagent bag Blizzard stacked on it.
         altDown = true
-        Drag(combinedHandle, 52, 1000, 700)
+        Drag(combinedHandle, 1000, 700)
         assert(positions.combined.x == 1000 and positions.combined.y == 700)
-        assert(positions.bag5.glue and positions.bag5.glue.v == 'top', 'Reagent bag is glued')
+        assert(positions['combined-bag5'].glue and positions['combined-bag5'].glue.v == 'top', 'Reagent bag is glued')
         assert(ContainerFrame1.point[4] == 1000 and ContainerFrame1.point[5] == 903,
             'Reagent bag moved with the combined bag')
-        assert(positions.keyring and not positions.keyring.glue,
-            'A bag touching only the reagent bag is not glued')
-        Drag(combinedHandle, 52, 1200, 800)
+        assert(positions['combined-keyring'] == nil and ContainerFrame2.point[4] == 589
+            and ContainerFrame2.point[5] == 300, 'The key ring moves along beside the combined bag')
+        Drag(combinedHandle, 1200, 800)
         assert(ContainerFrame1.point[4] == 1200 and ContainerFrame1.point[5] == 1003)
 
         -- Place the reagent bag below the combined bag; it stays there even
         -- when the combined bag grows on a later open.
-        Drag(reagentHandle, 30, 1200, 800 - 500 - 8)
-        assert(positions.bag5.glue.v == 'bottom' and positions.bag5.glue.dy == -8)
+        Drag(reagentHandle, 1200, 800 - 500 - 8)
+        assert(positions['combined-bag5'].glue.v == 'bottom' and positions['combined-bag5'].glue.dy == -8)
         ContainerFrameCombinedBags:Hide()
         ContainerFrame1:Hide()
         ContainerFrameCombinedBags.height = 550
@@ -973,46 +1136,57 @@ def check_glue_and_keyring() -> None:
 
         -- Glue survives a reload of saved variables.
         events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
-        assert(ForeverBagMoverDB.positions.bag5.glue.v == 'bottom', 'Saved glue survives reload')
-        assert(ForeverBagMoverSharedDB.characters['Tester - Realm'].positions.bag5.glue,
+        assert(ForeverBagMoverDB.positions['combined-bag5'].glue.v == 'bottom', 'Saved glue survives reload')
+        assert(ForeverBagMoverSharedDB.characters['Tester - Realm'].positions['combined-bag5'].glue,
             'Character copy includes glue')
 
         -- Dragging the reagent bag away unglues it.
         positions = ForeverBagMoverDB.positions
-        Drag(reagentHandle, 30, 500, 900)
-        assert(positions.bag5.glue == nil)
-        Drag(combinedHandle, 52, 1300, 700)
+        Drag(reagentHandle, 500, 900)
+        assert(positions['combined-bag5'].glue == nil)
+        Drag(combinedHandle, 1300, 700)
         assert(ContainerFrame1.point[4] == 500 and ContainerFrame1.point[5] == 900,
             'Unglued bag stays put')
 
         -- Glued bags keep their last spot while the combined bag is closed.
-        Drag(reagentHandle, 30, 1300, 908)
-        assert(positions.bag5.glue)
+        Drag(reagentHandle, 1300, 908)
+        assert(positions['combined-bag5'].glue)
         ContainerFrameCombinedBags:Hide()
         ContainerFrame1:SetPoint('DEFAULT')
         assert(ContainerFrame1.point[4] == 1300 and ContainerFrame1.point[5] == 908)
         ContainerFrameCombinedBags:Show()
 
         -- The key ring is a movable bag with its own saved position.
-        Drag(keyringHandle, 30, 400, 300)
-        assert(positions.keyring.x == 400 and positions.keyring.y == 300)
+        Drag(keyringHandle, 400, 300)
+        assert(positions['combined-keyring'].x == 400 and positions['combined-keyring'].y == 300)
         assert(ContainerFrame2.point[4] == 400 and ContainerFrame2.point[5] == 300)
         ContainerFrame2:SetPoint('DEFAULT')
         assert(ContainerFrame2.point[4] == 400, 'Key ring position is re-applied')
-        Drag(keyringHandle, 30, 1300 - 400 - 8, 700)
-        assert(positions.keyring.glue and positions.keyring.glue.h == 'left',
+        Drag(keyringHandle, 1300 - 400 - 8, 700)
+        assert(positions['combined-keyring'].glue and positions['combined-keyring'].glue.h == 'left',
             'The key ring can be glued to the combined bag too')
         altDown = false
 
         -- Presets saved in arrange mode keep the glue.
         SlashCmdList.FOREVERBAGMOVER('')
+        local design = ForeverBagMoverDesign
+        assert(design.defaultText == 'Separate bags only' and design.menuEntries[1].title == 'Separate bags only',
+            'The combined bag has no ready-made layouts')
+        ContainerFrameCombinedBags:Hide()
+        assert(design.defaultText == 'Separate bags only', 'Closing the combined bag does not offer them')
+        cvars.combinedBags = false
+        events.scripts.OnEvent(events, 'USE_COMBINED_BAGS_CHANGED', false)
+        assert(design.defaultText == 'Choose a layout' and #design.menuEntries == 7, 'Separate bags offer every layout')
+        cvars.combinedBags = true
+        ContainerFrameCombinedBags:Show()
+        assert(design.defaultText == 'Separate bags only')
         local presets, characters = ForeverBagMoverPresetSelect, ForeverBagMoverCharacterSelect
         assert(presets.defaultText == 'No saved presets' and presets.menuEntries[1].title == 'No saved presets')
         assert(characters.defaultText == 'No other characters yet', 'This character is not listed')
         ForeverBagMoverPresetName:SetText('Glued')
         ForeverBagMoverSavePreset.scripts.OnClick()
         local preset = ForeverBagMoverSharedDB.presets.Glued
-        assert(preset.positions.bag5.glue and preset.positions.keyring.glue)
+        assert(preset.positions['combined-bag5'].glue and preset.positions['combined-keyring'].glue)
         assert(#presets.menuEntries == 1 and presets.menuEntries[1].text == 'Glued'
             and presets.menuEntries[1].isSelected(), 'A saved preset is listed and selected')
         ForeverBagMoverSharedDB.presets.Bank = ForeverBagMoverPresets.Capture(
@@ -1020,9 +1194,16 @@ def check_glue_and_keyring() -> None:
         presets:GenerateMenu()
         assert(presets.menuEntries[1].text == 'Bank' and not presets.menuEntries[1].isSelected())
         presets.menuEntries[1].choose()
-        assert(presets.menuEntries[1].isSelected() and ForeverBagMoverPresetName:GetText() == 'Bank')
+        assert(presets.menuEntries[1].isSelected())
         ForeverBagMoverLoadPreset.scripts.OnClick()
         assert(ContainerFrameCombinedBags.point[4] == 960, 'Load previews the chosen preset')
+        assert(ContainerFrame1.point[4] == 960 - 400 - 11, 'A reagent bag the preset lacks sits beside the combined bag')
+        ForeverBagMoverDeletePreset.scripts.OnClick(ForeverBagMoverDeletePreset)
+        now = now + 1
+        ForeverBagMoverDeletePreset.scripts.OnClick(ForeverBagMoverDeletePreset)
+        assert(#presets.menuEntries == 1 and presets.menuEntries[1].text == 'Glued'
+            and not presets.menuEntries[1].isSelected(), 'A deleted preset leaves the dropdown')
+        assert(ContainerFrameCombinedBags.point[4] == 960, 'Deleting a preset does not move bags')
         SlashCmdList.FOREVERBAGMOVER('cancel')
         -- Key ring with bags: opt-in, opens and closes with the combined bag.
         assert(ForeverBagMoverDB.keyringWithBags == false, 'Off by default')
@@ -1077,6 +1258,229 @@ def check_glue_and_keyring() -> None:
         ForeverBagMoverDB.keyringWithBags = 'yes'
         events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
         assert(ForeverBagMoverDB.keyringWithBags == false, 'Invalid saved value resets to off')
+
+        -- Each bag style keeps its own spot for the reagent bag.
+        local function At(frame, x, y) return frame.point[4] == x and frame.point[5] == y end
+        ContainerFrameCombinedBags:Show()
+        ContainerFrame1:Show()
+        ForeverBagMoverDB.positions = {combined = {x = 1300, y = 700}, bag5 = {x = 300, y = 900}}
+        events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+        assert(At(ContainerFrame1, 889, 350), 'A separate-bag spot does not hold the reagent bag back')
+        ContainerFrame2:Show()
+        assert(At(ContainerFrame2, 678, 250), 'The key ring sits beside the reagent bag, not over it')
+        ContainerFrame1:Hide()
+        UpdateContainerFrameAnchors()
+        assert(At(ContainerFrame2, 889, 250), 'Without a reagent bag it takes the spot by the combined bag')
+        ContainerFrame1:Show()
+        assert(At(ContainerFrame1, 889, 350) and At(ContainerFrame2, 678, 250), 'It makes way again')
+        altDown = true
+        Drag(combinedHandle, 1400, 800)
+        assert(At(ContainerFrame1, 989, 450), 'It follows the combined bag')
+        assert(At(ContainerFrame2, 778, 350), 'So does the key ring')
+        assert(ForeverBagMoverDB.positions['combined-keyring'] == nil)
+        altDown = false
+        Drag(combinedHandle, 1400, 800)
+        assert(At(ContainerFrameCombinedBags, 1400, 800), 'The combined bag does not snap to bags that follow it')
+        altDown = true
+        Drag(reagentHandle, 700, 1000)
+        assert(At(ContainerFrame2, 989, 350), 'The key ring takes the spot the reagent bag left')
+        altDown = false
+        positions = ForeverBagMoverDB.positions
+        assert(positions['combined-bag5'].x == 700 and positions.bag5.x == 300)
+        cvars.combinedBags = false
+        ContainerFrameCombinedBags:Hide()
+        ContainerFrame1:SetPoint('DEFAULT')
+        assert(At(ContainerFrame1, 300, 900), 'Separate bags keep their own spot')
+        cvars.combinedBags = true
+        ContainerFrameCombinedBags:Show()
+        assert(At(ContainerFrame1, 700, 1000), 'A spot chosen beside the combined bag is kept')
+
+        -- Switching reopens the bags before the CVar changes; the reagent bag
+        -- must move at once, without closing the bags first.
+        ForeverBagMoverDB.positions = {combined = {x = 1300, y = 700}, bag5 = {x = 300, y = 900}}
+        local usingCombined = false
+        ContainerFrameSettingsManager = {IsUsingCombinedBags = function() return usingCombined end}
+        local function Reopen(combined)
+            ContainerFrame1:Hide()
+            ContainerFrameCombinedBags:Hide()
+            usingCombined = combined
+            if combined then ContainerFrameCombinedBags:Show() end
+            ContainerFrame1:Show()
+            UpdateContainerFrameAnchors()
+        end
+        cvars.combinedBags = true
+        Reopen(false)
+        assert(At(ContainerFrame1, 300, 900), 'Switching to separate bags moves the reagent bag at once')
+        cvars.combinedBags = false
+        Reopen(true)
+        assert(At(ContainerFrame1, 889, 350), 'Switching to the combined bag moves the reagent bag at once')
+        -- Without that manager, the bags are placed right after the switch.
+        ContainerFrameSettingsManager = nil
+        local later
+        C_Timer = {After = function(delay, callback) assert(delay == 0) later = callback end}
+        ContainerFrame1:SetPoint('DEFAULT')
+        assert(At(ContainerFrame1, 300, 900))
+        events.scripts.OnEvent(events, 'USE_COMBINED_BAGS_CHANGED', true)
+        cvars.combinedBags = true
+        later()
+        assert(At(ContainerFrame1, 889, 350), 'The bags are placed again once the switch finishes')
+        C_Timer = nil
+
+        -- Older data shared one spot; a glued one belonged to the combined bag.
+        ForeverBagMoverDB.positions = {combined = {x = 1300, y = 700},
+            bag5 = {x = 1300, y = 908, glue = {h = 'right', v = 'top', dx = 0, dy = 208}}}
+        events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+        positions = ForeverBagMoverDB.positions
+        assert(positions['combined-bag5'].glue.dy == 208 and positions.bag5.glue == nil)
+        assert(At(ContainerFrame1, 1300, 908), 'A glued reagent bag stays glued after updating')
+
+        -- Older sizes were shared too. They are copied once, so a size reset
+        -- later is not brought back.
+        local function LoadWith(saved)
+            ForeverBagMoverDB.positions = saved
+            events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+            positions = ForeverBagMoverDB.positions
+        end
+        ForeverBagMoverDB.scales = {bag0 = 80, bag5 = 60, keyring = 70, ['combined-keyring'] = 90}
+        ForeverBagMoverDB.scalesSplit = nil
+        LoadWith({combined = {x = 1000, y = 700},
+            bag5 = {x = 1128, y = 270, glue = {h = 'right', v = 'bottom', dx = 128, dy = 120}}})
+        local scales = ForeverBagMoverDB.scales
+        assert(scales['combined-bag5'] == 60 and scales.bag5 == 60 and scales['combined-bag0'] == nil)
+        assert(scales['combined-keyring'] == 90, 'A size already set for the combined bag is kept')
+        assert(ContainerFrame1.scale == 0.6 and math.abs(ContainerFrame1.point[4] * 0.6 - 1128) < 0.01,
+            'The reagent bag keeps its size, clear of the combined bag')
+        scales['combined-bag5'] = nil
+        LoadWith(positions)
+        assert(ForeverBagMoverDB.scales['combined-bag5'] == nil, 'Sizes are copied only once')
+        ForeverBagMoverDB.scales = {}
+
+        -- Moving or resizing as a group leaves following bags following.
+        altDown = true
+        LoadWith({combined = {x = 1300, y = 700}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        Click(ForeverBagMoverGroup)
+        Drag(combinedHandle, 1200, 700)
+        assert(At(ContainerFrame1, 789, 350) and At(ContainerFrame2, 578, 250), 'The group moves together')
+        local grip = combinedHandle.resize
+        local function Resize()
+            grip.scripts.OnDragStart()
+            cursorX, cursorY = cursorX - 80, cursorY + 110
+            grip.scripts.OnUpdate()
+            grip.scripts.OnDragStop()
+        end
+        Resize()
+        assert(ContainerFrameCombinedBags.scale == 0.8 and ContainerFrame1.scale == 0.8
+            and ContainerFrame2.scale == 0.8, 'The group resizes together')
+        Click(ForeverBagMoverGroup)
+        SlashCmdList.FOREVERBAGMOVER('done')
+        positions = ForeverBagMoverDB.positions
+        assert(positions['combined-bag5'] == nil and positions['combined-keyring'] == nil)
+        ForeverBagMoverDB.scales = {}
+        LoadWith(positions)
+        Drag(combinedHandle, 1500, 800)
+        assert(At(ContainerFrame1, 1089, 450) and At(ContainerFrame2, 878, 350), 'Both still follow the combined bag')
+        -- So does resizing the combined bag before it was ever moved.
+        LoadWith({})
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        Resize()
+        ForeverBagMoverPresetName:SetText('Fresh')
+        ForeverBagMoverSavePreset.scripts.OnClick()
+        SlashCmdList.FOREVERBAGMOVER('done')
+        assert(ForeverBagMoverDB.positions.combined and ForeverBagMoverDB.positions['combined-keyring'] == nil)
+        assert(ForeverBagMoverSharedDB.presets.Fresh.positions['combined-keyring'] == nil)
+        ForeverBagMoverDB.scales = {}
+
+        -- A glued bag pushed over the combined bag by the screen edge moves to a
+        -- free side, and returns when there is room again.
+        LoadWith({combined = {x = 1300, y = 700},
+            ['combined-bag5'] = {x = 889, y = 350, glue = {h = 'left', v = 'bottom', dx = -11, dy = 200}}})
+        assert(At(ContainerFrame1, 889, 350))
+        Drag(combinedHandle, 400, 700)
+        assert(At(ContainerFrame1, 611, 350) and At(ContainerFrame2, 772, 250), 'Both move to the right side')
+        LoadWith(positions)
+        assert(At(ContainerFrame1, 611, 350), 'They stay there after a reload')
+        Drag(combinedHandle, 1300, 700)
+        assert(At(ContainerFrame1, 889, 350) and At(ContainerFrame2, 678, 250), 'And return to the left')
+        -- Both glued to the same side: the key ring still makes way.
+        LoadWith({combined = {x = 400, y = 700},
+            ['combined-bag5'] = {x = 0, y = 0, glue = {h = 'left', v = 'bottom', dx = -11, dy = 200}},
+            ['combined-keyring'] = {x = 0, y = 0, glue = {h = 'left', v = 'top', dx = -11, dy = 0}}})
+        assert(At(ContainerFrame1, 611, 350) and At(ContainerFrame2, 772, 250))
+        LoadWith({combined = {x = 1300, y = 1000},
+            ['combined-bag5'] = {x = 0, y = 0, glue = {h = 'right', v = 'top', dx = 0, dy = 203}}})
+        assert(At(ContainerFrame1, 889, 650), 'The top edge counts too')
+        altDown = false
+
+        -- The drag bar stays on its bag when the bag stops at an edge or snaps.
+        local function BarOffset(handle, bag)
+            return bag.point[4] - handle.point[4], bag.point[5] - handle.point[5]
+        end
+        LoadWith({combined = {x = 1300, y = 700}})
+        combinedHandle.scripts.OnDragStart(combinedHandle)
+        for _, spot in ipairs({{-300, 700}, {2500, 700}, {1300, 1500}, {1300, -200}, {1913, 700}}) do
+            CursorTo(combinedHandle, spot[1], spot[2])
+            combinedHandle.scripts.OnUpdate(combinedHandle)
+            local right, top = BarOffset(combinedHandle, ContainerFrameCombinedBags)
+            assert(right == 52 and top == 4, 'The drag bar stays put on the bag')
+        end
+        assert(ContainerFrameCombinedBags.point[4] == 1920, 'Snapping still works')
+        combinedHandle.scripts.OnDragStop(combinedHandle)
+
+        -- A dragged bag does not snap to one that is making way for it.
+        for _, pair in ipairs({{reagentHandle, ContainerFrame1}, {keyringHandle, ContainerFrame2}}) do
+            LoadWith({combined = {x = 1300, y = 700}})
+            local handle, bag = pair[1], pair[2]
+            handle.scripts.OnDragStart(handle)
+            CursorTo(handle, 870, 365)
+            handle.scripts.OnUpdate(handle)
+            local held = bag.point[4]
+            for _ = 1, 6 do
+                handle.scripts.OnUpdate(handle)
+                assert(bag.point[4] == held, 'A bag held still does not shake')
+            end
+            handle.scripts.OnDragStop(handle)
+        end
+
+        -- Enlarging the combined bag into the screen edge takes the bag Blizzard
+        -- put against it along, before it was ever moved.
+        ForeverBagMoverDB.scales = {}
+        LoadWith({})
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        grip.scripts.OnDragStart()
+        cursorX, cursorY = cursorX + 80, cursorY - 110
+        grip.scripts.OnUpdate()
+        local combinedTop = ContainerFrameCombinedBags.point[5] * ContainerFrameCombinedBags.scale
+        assert(math.abs(combinedTop - 660) < 0.01, 'The bottom edge pushes the enlarged bag up')
+        assert(ContainerFrame1.point[5] - 200 >= combinedTop, 'The reagent bag is not covered')
+        grip.scripts.OnDragStop()
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+
+        -- Combat lockdown starts only after PLAYER_REGEN_DISABLED, so the
+        -- controls hide a moment later and the draft survives.
+        LoadWith({combined = {x = 1300, y = 700}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        reagentHandle.scripts.OnDragStart(reagentHandle)
+        CursorTo(reagentHandle, 889, 700)
+        reagentHandle.scripts.OnUpdate(reagentHandle)
+        local queued = {}
+        C_Timer = {After = function(_, callback) table.insert(queued, callback) end}
+        events.scripts.OnEvent(events, 'PLAYER_REGEN_DISABLED')
+        combat = true
+        for _, callback in ipairs(queued) do callback() end
+        assert(not ForeverBagMoverArrangePanel:IsShown(), 'Combat hides the panel')
+        assert(not combinedHandle:IsShown() and not grip:IsShown() and not combinedHandle.toggle:IsShown(),
+            'Combat hides the drag bars, grips, and padlock')
+        assert(not reagentHandle.dragging, 'Combat ends a drag')
+        combat = false
+        events.scripts.OnEvent(events, 'PLAYER_REGEN_ENABLED')
+        assert(ForeverBagMoverArrangePanel:IsShown() and combinedHandle:IsShown(), 'Both return after combat')
+        SlashCmdList.FOREVERBAGMOVER('done')
+        C_Timer = nil
+        assert(ForeverBagMoverDB.positions['combined-bag5'].glue.h == 'left', 'The interrupted drag was kept')
+        altDown = false
     ''')
 
 

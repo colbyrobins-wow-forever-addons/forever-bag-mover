@@ -7,6 +7,24 @@
   through them one at a time.
 - The panel can be dragged anywhere and remembers its position per character.
   Its new close button and Escape discard layout changes, like **Cancel**.
+- The reagent bag and key ring now keep a separate spot for each bag style, so
+  a separate-bag layout no longer leaves the reagent bag far from the combined
+  bag. Both sit beside the combined bag, side by side, unless you drag them
+  away. If you had placed one apart from the combined bag before, drag it there
+  once more.
+- A bag attached to the combined bag no longer covers it at the screen edge; it
+  moves to a free side until there is room again.
+- Fixed the settings panel and drag bars staying open in combat. They now hide
+  when combat starts and return, with unsaved changes, when it ends.
+- Fixed the "Drag to move" bar sliding off its bag at the screen edges.
+- The **Save as** box clears after saving and is no longer filled in when you
+  pick a preset. To replace a preset, type its name again.
+- Saved presets can now be deleted: pick one, click **Delete**, and click again
+  to confirm.
+- Seven ready-made layouts for separate bags, in a new **Layout** dropdown:
+  Classic Stack, Bottom Row, Corner Block, L-Shape, Split Sides, One Apart, and
+  Center Grid. They keep clear of right-side action bars, including bars you
+  moved in Edit Mode.
 
 # 0.9.2 - 2026-12-20
 

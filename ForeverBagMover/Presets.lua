@@ -6,7 +6,10 @@ local function Finite(value)
 end
 
 local function ValidKey(key)
-    return type(key) == "string" and (key == "combined" or key == "keyring" or key:match("^bag%d+$"))
+    if type(key) ~= "string" then return false end
+    if key == "combined" then return true end
+    key = key:gsub("^combined%-", "")
+    return key == "keyring" or key:match("^bag%d+$") ~= nil
 end
 
 -- Glue offsets are UI pixels, like bag sizes, so they are not normalized.
@@ -43,6 +46,7 @@ function ForeverBagMoverPresets.Restore(snapshot, width, height)
             return nil
         end
     end
+    ForeverBagMoverLayout.SplitStyles(positions)
     return positions
 end
 

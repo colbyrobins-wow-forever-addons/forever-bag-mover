@@ -54,6 +54,100 @@ After the user accepts in-game results and requests release preparation:
 
 ## Current work — 2026-12-28
 
+### In-game test and fixes
+
+- Test build: 7b99cea plus the uncommitted work below. User results, 2026-12-28:
+  dragging to all corners works, saving a layout works, `/reload` was fine, no
+  flicker seen, and attached bags moving with the combined bag is as expected.
+- Reported: the drag bar slid off its bag near screen edges, in both bag styles.
+  The bar was moved by the client while the bag was clamped or snapped. The bag
+  now follows the cursor, and the bar follows the bag.
+- Reported: entering combat hid nothing. Lockdown starts only after
+  `PLAYER_REGEN_DISABLED`, and the mocks had that order wrong. The controls now
+  hide on the next frame; a drag in progress is finished first.
+- From code review: a dragged bag no longer snaps to bags that make way for it
+  (they could shake), and enlarging the combined bag before it was ever moved
+  takes the reagent bag along.
+- `scripts/check.ps1` passed locally (luacheck, Python tests, TOC check) for all
+  uncommitted work.
+- In game: the user retested this build on 2026-12-28 and accepted it, reporting
+  that everything checks out. That covers the entries below, including the
+  settings panel redesign; their "pending" notes describe earlier builds.
+- The same test found that deleting a preset took two clicks on **Confirm?**. The
+  double-click guard ignored clicks for 0.5 seconds; it is now 0.3. This change
+  came after the accepted build and has only been checked locally.
+- No version change.
+
+### Empty Save as box
+
+- Requested by the user: the box clears after a save, and picking a preset no
+  longer fills in its name. A refused save keeps the typed name.
+- Uncommitted, together with the work below. `python tests/check_addon.py` passed
+  locally; luacheck passed later the same day (see the top entry). In game: pending.
+
+### Reagent bag beside the combined bag
+
+- Reported by the user: after a separate-bag layout, switching to the combined
+  bag left the reagent bag at its separate-bag spot. Both styles shared one key.
+- First in-game test, 2026-12-28: the reagent bag moved only after closing and
+  reopening the bags. Blizzard reopens them while `combinedBags` is changing, so
+  the CVar was probably still old. The addon now asks
+  `ContainerFrameSettingsManager:IsUsingCombinedBags()` and also places the bags
+  again one frame after `USE_COMBINED_BAGS_CHANGED`.
+- Second in-game test, 2026-12-28: the user reported switching works better, but
+  the key ring covered the reagent bag. Blizzard still placed the key ring. The
+  addon now places both in the first free spot beside the combined bag, reagent
+  bag first. Retest pending.
+- Code review, 2026-12-28, four fixes: older bag sizes are copied to the new keys
+  once (`scalesSplit`); group moves and resizes no longer pin bags that only
+  follow the combined bag; a glued bag the screen edge would push over the
+  combined bag uses a free side and keeps its glue; the Layout picker checks the
+  bag style, not whether the combined bag is open. Each has a mocked regression
+  test. In game: pending.
+- With the combined bag in use, the reagent bag and key ring now use
+  `combined-bag5` and `combined-keyring` for positions and sizes. Without a saved
+  spot, they sit beside a moved combined bag, on the side with room.
+- Older saves, presets, and character copies: a glued bag is copied to the new
+  key; an unglued one stays with separate bags, because its style is unknown.
+  An older addon version rejects presets that contain the new keys.
+- Uncommitted, together with the work below; also edits `Presets.lua`.
+- `python tests/check_addon.py` passed locally and `git diff --check` is clean;
+  luacheck passed later the same day (see the top entry).
+- In game: pending. Check switching both ways after a separate-bag layout, the
+  combined bag near each screen edge, dragging the reagent bag away in each
+  style, the key ring, and `/reload`.
+- No version change.
+
+### Delete saved presets
+
+- New **Delete** button beside **Load**, with a second click to confirm on the
+  button itself; a Blizzard popup could open behind this panel. The preset
+  dropdown is narrower to make room.
+- Uncommitted, together with the ready-made layouts below.
+- `python tests/check_addon.py` passed locally and `git diff --check` is clean;
+  luacheck passed later the same day (see the top entry).
+- In game: pending. Check that "Confirm?" fits the button, moving away calls it
+  off, the dropdown updates, long preset names, and the deletion after `/reload`.
+- No version change.
+
+### Ready-made layouts for separate bags
+
+- New **Layout** picker with Classic Stack, Bottom Row, Corner Block, L-Shape,
+  Split Sides, One Apart, and Center Grid; picking one changes only the draft.
+  Unavailable while the combined bag is open. The geometry is in `Layout.lua`.
+- The bottom margin is Blizzard's `CONTAINER_OFFSET_Y`. The right margin is the
+  larger of `EditModeUtil:GetRightActionBarWidth()`, which reportedly ignores
+  moved bars, and the real position of vertical bars in the right quarter.
+- Base commit 7b99cea, uncommitted edits to `ForeverBagMover/Layout.lua`,
+  `ForeverBagMover/ForeverBagMover.lua`, `tests/check_addon.py`, `.luacheckrc`,
+  `README.md`, `CHANGELOG.md`, and this file.
+- `python tests/check_addon.py` passed locally and `git diff --check` is clean;
+  luacheck passed later the same day (see the top entry).
+- In game: pending. Check each layout with all separate bags open, clearance
+  from the action bars in their default spot and moved in Edit Mode, a missing bag slot, the key ring, Gap changes, Cancel
+  and Done, and the picker while the combined bag is in use.
+- No version change.
+
 ### Combined or separate bags checkbox (removed)
 
 - Built and removed the same day at the user's request, before any in-game test.

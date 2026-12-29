@@ -76,6 +76,17 @@ character, works in combat, and `/fbm` still opens the panel while it is hidden.
 
 - **Row / Column / Grid:** Preview a layout for currently open bags, ordered by
   bag slot. Layouts that cannot fit on screen leave the current layout unchanged.
+- **Layout:** Pick a ready-made layout for separate bags to preview it at once:
+  **Classic Stack** (Blizzard's columns, clear of your action bars), **Bottom
+  Row** (one line at the bottom right), **Corner Block** (rows of three in the
+  bottom right), **L-Shape** (up the right side and along the bottom), **Split
+  Sides** (half on each side of the screen), **One Apart** (the stack, with your
+  last bag slot alone at the bottom left), or **Center Grid**. They use the
+  current Gap and bag sizes and skip missing bags. All but Center Grid stay
+  above the bottom action bars and left of vertical bars in the right quarter of
+  the screen, even ones moved in Edit Mode. A layout that cannot fit changes
+  nothing. Pick the layout again after changing Gap or moving your bars. Not
+  available for the combined bag.
 - **Resize grip:** In Arrange mode, drag the bottom-right corner of a bag to
   resize it smoothly from 50% to 150%. Each bag slot and the combined bag retain
   their own scale. Done saves; Cancel restores. Presets and Reset layout affect
@@ -91,7 +102,13 @@ character, works in combat, and `/fbm` still opens the panel while it is hidden.
   as the reagent bag, is glued to it. It moves with the backpack, follows it
   when the backpack is resized or changes size, and stays attached after a
   reload. Drag the bag away to unglue it, or back against the backpack to glue
-  it again. This also works with **Always movable**, and presets keep it.
+  it again. This also works with **Always movable**, and presets keep it. If the
+  screen edge leaves no room on that side, the bag sits on a free side until
+  there is room again.
+- **Two bag styles:** Separate bags and the combined bag each keep their own
+  layout, including the reagent bag and key ring. With the combined bag, both
+  sit beside it without overlapping and move with it, unless you drag one
+  somewhere else in that style.
 - **Key ring:** The key ring can be moved and saved like any other bag.
 - **Key ring with bags:** Turn this on in the panel (or with
   `/fbm keyring on|off`) to open the key ring along with your backpack or
@@ -108,6 +125,9 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
   Saving the same name replaces that preset; Cancel does not undo a preset save.
 - Pick a name from the **Preset** dropdown, then click **Load**.
   Loading changes only the preview. Choose Done to apply it or Cancel to undo.
+- To remove a preset, pick it, click **Delete**, then click **Confirm?**. Moving
+  the mouse off the button calls it off. This deletes it for all your characters
+  right away; Cancel does not bring it back. Your bags do not move.
 - Pick another character from the **Copy from** dropdown, then click **Copy**
   to preview that character's last saved layout.
 - Source characters must log into version 0.5.0 or later first. Log out or reload

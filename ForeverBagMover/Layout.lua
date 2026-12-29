@@ -36,6 +36,145 @@ function ForeverBagMoverLayout.Arrange(bags, mode, gap, width, height)
     return result
 end
 
+-- Ready-made layouts for separate bags, in menu order. Bags fill them in slot
+-- order starting with the backpack, so missing bags leave no holes.
+ForeverBagMoverLayout.Designs = {"Classic Stack", "Bottom Row", "Corner Block", "L-Shape",
+    "Split Sides", "One Apart", "Center Grid"}
+
+-- Room taken from the right screen edge by vertical action bars in the right
+-- quarter of the screen. Bars are {left, right, w, h}.
+function ForeverBagMoverLayout.RightBarWidth(bars, width)
+    local left = width
+    for _, bar in ipairs(bars) do
+        if bar.h > bar.w and (bar.left + bar.right) / 2 >= width * 0.75 then left = math.min(left, bar.left) end
+    end
+    return width - left
+end
+
+-- Both take bags first..last and return how much room the line used.
+local function RowLeftward(result, bags, first, last, right, bottom, gap)
+    local tallest = 0
+    for index = first, math.min(last, #bags) do
+        local bag = bags[index]
+        result[bag.key] = {x = right, y = bottom + bag.h}
+        right = right - bag.w - gap
+        tallest = math.max(tallest, bag.h)
+    end
+    return tallest
+end
+
+local function ColumnUpward(result, bags, first, last, edge, bottom, gap, fromRight)
+    local widest = 0
+    for index = first, math.min(last, #bags) do
+        local bag = bags[index]
+        result[bag.key] = {x = fromRight and edge or edge + bag.w, y = bottom + bag.h}
+        bottom = bottom + bag.h + gap
+        widest = math.max(widest, bag.w)
+    end
+    return widest
+end
+
+-- Like Blizzard: fill a column upward, then start another to its left.
+local function StackColumns(result, bags, edge, bottom, gap, height)
+    local y, widest = bottom, 0
+    for _, bag in ipairs(bags) do
+        if y > bottom and y + bag.h > height then
+            edge, y, widest = edge - widest - gap, bottom, 0
+        end
+        result[bag.key] = {x = edge, y = y + bag.h}
+        y = y + bag.h + gap
+        widest = math.max(widest, bag.w)
+    end
+end
+
+local function CenterGrid(result, bags, gap, width, height)
+    local columns = math.ceil(math.sqrt(#bags))
+    local rows, totalWidth, totalHeight = {}, 0, -gap
+    for first = 1, #bags, columns do
+        local row = {first = first, last = math.min(first + columns - 1, #bags), width = -gap, height = 0}
+        for index = row.first, row.last do
+            row.width = row.width + bags[index].w + gap
+            row.height = math.max(row.height, bags[index].h)
+        end
+        table.insert(rows, row)
+        totalWidth = math.max(totalWidth, row.width)
+        totalHeight = totalHeight + row.height + gap
+    end
+    local top = (height + totalHeight) / 2
+    for _, row in ipairs(rows) do
+        local left = (width - totalWidth) / 2
+        for index = row.first, row.last do
+            local bag = bags[index]
+            result[bag.key] = {x = left + bag.w, y = top}
+            left = left + bag.w + gap
+        end
+        top = top - row.height - gap
+    end
+end
+
+function ForeverBagMoverLayout.Overlaps(a, b)
+    return a.x - a.w < b.x - 0.01 and b.x - b.w < a.x - 0.01
+        and a.y - a.h < b.y - 0.01 and b.y - b.h < a.y - 0.01
+end
+
+-- True when a bag is on screen and overlaps none of the others.
+local function IsFree(bag, others, width, height)
+    if bag.x - bag.w < 0 or bag.x > width or bag.y - bag.h < 0 or bag.y > height then return false end
+    for _, other in ipairs(others) do
+        if ForeverBagMoverLayout.Overlaps(bag, other) then return false end
+    end
+    return true
+end
+
+local function Fits(result, bags, width, height)
+    local placed = {}
+    for _, bag in ipairs(bags) do
+        local rect = {x = result[bag.key].x, y = result[bag.key].y, w = bag.w, h = bag.h}
+        if not IsFree(rect, placed, width, height) then return false end
+        table.insert(placed, rect)
+    end
+    return true
+end
+
+-- `right` and `bottom` are the margins that clear the action bars. Returns nil
+-- when the layout does not fit.
+function ForeverBagMoverLayout.Design(bags, name, gap, width, height, right, bottom)
+    if #bags == 0 then return {} end
+    local result, edge = {}, width - right
+    -- The first half goes on the right; the key ring always goes last.
+    local count = #bags
+    if bags[count].key == "keyring" then count = count - 1 end
+    local half = math.ceil(count / 2)
+    if name == "Classic Stack" or (name == "One Apart" and count < 2) then
+        StackColumns(result, bags, edge, bottom, gap, height)
+    elseif name == "One Apart" then
+        -- The last bag slot is the one kept apart, at the bottom left.
+        local others = {}
+        for index, bag in ipairs(bags) do
+            if index ~= count then table.insert(others, bag) end
+        end
+        StackColumns(result, others, edge, bottom, gap, height)
+        ColumnUpward(result, bags, count, count, 10, bottom, gap, false)
+    elseif name == "Bottom Row" then
+        RowLeftward(result, bags, 1, #bags, edge, bottom, gap)
+    elseif name == "Corner Block" then
+        for first = 1, #bags, 3 do
+            bottom = bottom + RowLeftward(result, bags, first, first + 2, edge, bottom, gap) + gap
+        end
+    elseif name == "L-Shape" then
+        local widest = ColumnUpward(result, bags, 1, half, edge, bottom, gap, true)
+        RowLeftward(result, bags, half + 1, #bags, edge - widest - gap, bottom, gap)
+    elseif name == "Split Sides" then
+        ColumnUpward(result, bags, 1, half, edge, bottom, gap, true)
+        ColumnUpward(result, bags, half + 1, #bags, 10, bottom, gap, false)
+    elseif name == "Center Grid" then
+        CenterGrid(result, bags, gap, width, height)
+    else
+        return nil
+    end
+    return Fits(result, bags, width, height) and result or nil
+end
+
 function ForeverBagMoverLayout.Snap(bag, others, width, height, gap)
     local xs = {{value = bag.w, guide = 0}, {value = width, guide = width}}
     local ys = {{value = bag.h, guide = 0}, {value = height, guide = height}}
@@ -111,6 +250,57 @@ end
 function ForeverBagMoverLayout.GluedPosition(glue, anchor)
     local refX, refY = Reference(glue, anchor)
     return refX + glue.dx, refY + glue.dy
+end
+
+-- Where a w by h bag sits by default beside the combined bag, the first of the
+-- `taken` bags: the first free spot to the left of them with the bottoms level,
+-- like Blizzard, then to the right, above, and below.
+function ForeverBagMoverLayout.Beside(w, h, taken, width, height)
+    local gap = 11
+    local spots = {
+        function(bag) return bag.x - bag.w - gap, bag.y - bag.h + h end,
+        function(bag) return bag.x + gap + w, bag.y - bag.h + h end,
+        function(bag) return bag.x, bag.y + gap + h end,
+        function(bag) return bag.x, bag.y - bag.h - gap end,
+    }
+    for _, spot in ipairs(spots) do
+        for _, bag in ipairs(taken) do
+            local x, y = spot(bag)
+            if IsFree({x = x, y = y, w = w, h = h}, taken, width, height) then return x, y end
+        end
+    end
+    return spots[1](taken[1])
+end
+
+-- Bags shown next to the combined bag have their own keys, so each bag style
+-- keeps its own layout. Older data used one key for both; a glued bag was laid
+-- out for the combined bag, so give that style its own copy.
+ForeverBagMoverLayout.CombinedPrefix = "combined-"
+
+function ForeverBagMoverLayout.SplitStyles(positions)
+    local glued = {}
+    for key, position in pairs(positions) do
+        if type(position) == "table" and position.glue and key:sub(1, 8) ~= "combined" then
+            table.insert(glued, key)
+        end
+    end
+    for _, key in ipairs(glued) do
+        local position, combinedKey = positions[key], ForeverBagMoverLayout.CombinedPrefix .. key
+        positions[combinedKey] = positions[combinedKey] or {x = position.x, y = position.y, glue = position.glue}
+        position.glue = nil
+    end
+end
+
+-- Sizes were shared the same way. Without glue to tell the styles apart, both
+-- keep the old size. Run once: a missing size later means the default one.
+function ForeverBagMoverLayout.SplitScales(scales)
+    local copies = {}
+    for key, value in pairs(scales) do
+        if key ~= "bag0" and key:sub(1, 8) ~= "combined" then
+            copies[ForeverBagMoverLayout.CombinedPrefix .. key] = value
+        end
+    end
+    for key, value in pairs(copies) do scales[key] = scales[key] or value end
 end
 
 -- Minimap launcher: angles are degrees counterclockwise from east, in [0, 360).

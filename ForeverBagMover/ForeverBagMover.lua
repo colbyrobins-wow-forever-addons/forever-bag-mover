@@ -15,9 +15,18 @@ local Refresh
 local UpdateHandleGeometry
 local BeginArrange
 local FinishArrange
+-- The ready-made layout last picked for this draft, if it is still in use.
+local designChoice
+-- Shows the current settings in the panel; does nothing until it is created.
+local SyncPanel = function() end
 
 local function Message(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cff80d0ffForever Bag Mover:|r " .. text)
+end
+
+-- Runs a callback once the game's current event or call has finished.
+local function NextFrame(callback)
+    if C_Timer and C_Timer.After then C_Timer.After(0, callback) else callback() end
 end
 
 local function CharacterKey()
@@ -53,17 +62,39 @@ end
 
 local KEYRING_ID = KEYRING_CONTAINER or -2
 
+-- Blizzard reopens the bags while the setting is still changing, before the
+-- CVar has its new value, so ask the bag code itself which style is in use.
+local function UsingCombinedBags()
+    local manager = ContainerFrameSettingsManager
+    if manager and manager.IsUsingCombinedBags then return manager:IsUsingCombinedBags() end
+    return GetCVarBool("combinedBags")
+end
+
+-- The reagent bag and key ring stay separate windows beside the combined bag;
+-- there they use their own keys, apart from their place among separate bags.
 local function GetBagKey(frame)
     if frame == ContainerFrameCombinedBags then
         return "combined"
     end
     local id = frame.GetBagID and frame:GetBagID() or frame:GetID()
+    local key
     if id == KEYRING_ID then
-        return "keyring"
+        key = "keyring"
+    elseif type(id) == "number" and id >= 0 and id <= (NUM_TOTAL_BAG_FRAMES or 5) then
+        key = "bag" .. id
     end
-    if type(id) == "number" and id >= 0 and id <= (NUM_TOTAL_BAG_FRAMES or 5) then
-        return "bag" .. id
+    if key and key ~= "bag0" and UsingCombinedBags() then
+        key = ForeverBagMoverLayout.CombinedPrefix .. key
     end
+    return key
+end
+
+local COMBINED_KEYRING = ForeverBagMoverLayout.CombinedPrefix .. "keyring"
+
+-- The reagent bag and key ring sit beside the combined bag until the player
+-- places them.
+local function BesideByDefault(key)
+    return key:match("^combined%-") ~= nil
 end
 
 local function Positions()
@@ -125,23 +156,77 @@ local function CombinedRect()
     end
 end
 
+local function ScaledSize(frame)
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return frame:GetWidth() * scale, frame:GetHeight() * scale
+end
+
 -- A bag's saved position. Glued bags follow the open combined bag; while it
--- is closed they keep the last position they had beside it.
-local function Resolve(key)
+-- is closed they keep the last position they had beside it. Returns nil if the
+-- bag was never placed, or if the screen edge would push it over that bag.
+local function SavedSpot(key, frame)
     local position = Positions()[key]
     if not HasPosition(position) then return nil end
-    if key ~= "combined" and ForeverBagMoverLayout.ValidGlue(position.glue) then
-        local anchor = CombinedRect()
-        if anchor then
-            position.x, position.y = ForeverBagMoverLayout.GluedPosition(position.glue, anchor)
+    local anchor = key ~= "combined" and ForeverBagMoverLayout.ValidGlue(position.glue) and CombinedRect()
+    if anchor then
+        local x, y = ForeverBagMoverLayout.GluedPosition(position.glue, anchor)
+        local width, height = ScaledSize(frame)
+        local shownX, shownY = Clamp(x, y, width, height)
+        if (shownX ~= x or shownY ~= y) and ForeverBagMoverLayout.Overlaps(
+            {x = shownX, y = shownY, w = width, h = height}, anchor) then return nil end
+        position.x, position.y = x, y
+    end
+    return position
+end
+
+-- Where a bag goes: its saved position, or else a free spot beside the combined
+-- bag. Returns nil when Blizzard places it.
+local function Resolve(key, frame)
+    local position = SavedSpot(key, frame)
+    if position then return position end
+    position = Positions()[key]
+    local glued = HasPosition(position)
+    -- Until the combined bag is moved, Blizzard places the bags beside it too.
+    local anchor = (glued or BesideByDefault(key) and HasPosition(Positions().combined)) and CombinedRect()
+    if not anchor then return nil end
+    local taken = {anchor}
+    for other in pairs(handles) do
+        local otherKey = other ~= frame and other:IsShown() and GetBagKey(other)
+        if otherKey and BesideByDefault(otherKey) then
+            -- The key ring makes way for the reagent bag, which only makes way
+            -- for a key ring the player placed.
+            local spot
+            if key == COMBINED_KEYRING then spot = Resolve(otherKey, other) else spot = SavedSpot(otherKey, other) end
+            if spot then
+                local width, height = ScaledSize(other)
+                table.insert(taken, {x = spot.x, y = spot.y, w = width, h = height})
+            end
         end
     end
+    local width, height = ScaledSize(frame)
+    local x, y = ForeverBagMoverLayout.Beside(width, height, taken, UIParent:GetWidth(), UIParent:GetHeight() - 28)
+    if not glued then return {x = x, y = y} end
+    -- The glue is kept, so the bag returns to its side once there is room.
+    position.x, position.y = x, y
     return position
 end
 
 local function BagScale(key)
     local overrides = draftScales or ForeverBagMoverDB.scales
     return overrides[key] or draftScale or ForeverBagMoverDB.scale
+end
+
+-- True when a bag moves with the combined bag: glued, or not yet placed.
+local function IsAttached(key)
+    local position = Positions()[key]
+    if HasPosition(position) then return position.glue ~= nil end
+    return BesideByDefault(key)
+end
+
+-- True when a bag has no spot of its own and the open combined bag carries it.
+local function IsFollowing(key)
+    return BesideByDefault(key) and not HasPosition(Positions()[key])
+        and HasPosition(Positions().combined) and CombinedRect() ~= nil
 end
 
 local function ApplyPosition(frame)
@@ -155,7 +240,7 @@ local function ApplyPosition(frame)
         frame:SetScale(BagScale(key) / 100)
         applying = false
     end
-    local position = key and frame:IsShown() and Resolve(key)
+    local position = key and frame:IsShown() and Resolve(key, frame)
     if not position then
         return
     end
@@ -165,11 +250,14 @@ local function ApplyPosition(frame)
     frame:ClearAllPoints()
     frame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
     applying = false
-    -- Whatever moved the combined bag, bring the bags glued to it along.
-    if key == "combined" then
+    -- Whatever moved the combined bag, bring the bags attached to it along.
+    -- The key ring also makes way for the reagent bag.
+    if key == "combined" or (BesideByDefault(key) and key ~= COMBINED_KEYRING) then
         for other in pairs(handles) do
-            local otherPosition = other ~= frame and Positions()[GetBagKey(other) or ""]
-            if otherPosition and otherPosition.glue then ApplyPosition(other) end
+            local otherKey = other ~= frame and GetBagKey(other)
+            if otherKey and IsAttached(otherKey) and (key == "combined" or otherKey == COMBINED_KEYRING) then
+                ApplyPosition(other)
+            end
         end
     end
 end
@@ -179,14 +267,15 @@ local function VisibleBags()
     for frame in pairs(handles) do
         local key = GetBagKey(frame)
         if key and frame:IsShown() then
-            local position = Resolve(key)
+            local position = Resolve(key, frame)
             local right, top = frame:GetRight(), frame:GetTop()
             if HasPosition(position) or (right and top) then
                 local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-                table.insert(bags, {key = key, frame = frame,
-                    x = HasPosition(position) and position.x or right * scale,
-                    y = HasPosition(position) and position.y or top * scale,
-                    w = frame:GetWidth() * scale, h = frame:GetHeight() * scale})
+                local width, height = ScaledSize(frame)
+                local x, y
+                if HasPosition(position) then x, y = Clamp(position.x, position.y, width, height)
+                else x, y = right * scale, top * scale end
+                table.insert(bags, {key = key, frame = frame, x = x, y = y, w = width, h = height})
             end
         end
     end
@@ -194,9 +283,22 @@ local function VisibleBags()
     return bags
 end
 
--- Re-glue every open bag that has a saved position: touching the combined bag
--- glues it, anywhere else unglues it. Does nothing while the combined bag is
--- closed, so separate-bag layouts keep their glue for the next time.
+-- Gives open bags still at Blizzard's default a position of their own. Bags
+-- kept beside the combined bag stay that way, and the key ring always does,
+-- since it may not touch the combined bag. `key` is the bag being changed.
+local function PinBags(positions, bags, key)
+    local placed = HasPosition(positions.combined)
+    for _, bag in ipairs(bags) do
+        local follows = bag.key ~= key and BesideByDefault(bag.key) and (placed or bag.key == COMBINED_KEYRING)
+        if not follows and not HasPosition(positions[bag.key]) then
+            positions[bag.key] = {x = bag.x, y = bag.y}
+        end
+    end
+end
+
+-- Glue every open bag that was placed against the combined bag. Moving a bag
+-- itself drops its glue first, so bags that only follow keep theirs, even while
+-- the screen edge has them on another side.
 local function UpdateGlue(positions, bags)
     local anchor
     for _, bag in ipairs(bags) do
@@ -205,7 +307,7 @@ local function UpdateGlue(positions, bags)
     if not anchor then return end
     for _, bag in ipairs(bags) do
         local position = positions[bag.key]
-        if bag.key ~= "combined" and HasPosition(position) then
+        if bag.key ~= "combined" and HasPosition(position) and not position.glue then
             position.glue = ForeverBagMoverLayout.Glue(bag, anchor, GlueTolerance())
         end
     end
@@ -244,7 +346,7 @@ end
 -- opens or closes bag windows there; PLAYER_REGEN_ENABLED catches up.
 local function SyncKeyring()
     if not ready or not ForeverBagMoverDB.keyringWithBags or InCombatLockdown() then return end
-    local keyring = ShownBag("keyring")
+    local keyring = ShownBag("keyring") or ShownBag(COMBINED_KEYRING)
     if ShownBag("bag0") or ShownBag("combined") then
         if not keyring then
             if ToggleKeyRing then ToggleKeyRing()
@@ -257,7 +359,7 @@ end
 
 -- Run after Blizzard finishes opening or closing bags, outside its call stack.
 local function SyncKeyringSoon()
-    if C_Timer and C_Timer.After then C_Timer.After(0, SyncKeyring) else SyncKeyring() end
+    NextFrame(SyncKeyring)
 end
 
 local function Attach(frame)
@@ -400,8 +502,6 @@ local function Attach(frame)
     filter:Hide()
     handle:SetSize(120, 20)
     handle:SetFrameStrata("DIALOG")
-    handle:SetMovable(true)
-    handle:SetClampedToScreen(true)
     handle:RegisterForDrag("LeftButton")
     local highlight = handle:CreateTexture(nil, "BACKGROUND")
     highlight:SetAllPoints()
@@ -426,31 +526,38 @@ local function Attach(frame)
         local key = handle.dragKey
         if not key or key ~= GetBagKey(frame) then return end
         if not CanDrag() or InCombatLockdown() then return end
-        local x = handle:GetRight() + (handle.rightInset or 30)
-        local y = handle:GetTop() + 4
-        local bags = {}
-        for _, bag in ipairs(VisibleBags()) do
-            -- Bags glued to the combined bag move with it, so it must not snap to them.
-            local position = Positions()[bag.key]
-            if key ~= "combined" or not (position and position.glue) then table.insert(bags, bag) end
-        end
+        -- The bag follows the cursor, and its drag bar follows the bag, so they
+        -- stay together when the bag snaps or stops at a screen edge.
+        local origin = handle.dragOrigin
+        local cursorX, cursorY = GetCursorPosition()
+        local dx = cursorX / UIParent:GetEffectiveScale() - origin.cursorX
+        local dy = cursorY / UIParent:GetEffectiveScale() - origin.cursorY
         local width, height = UIParent:GetWidth(), UIParent:GetHeight() - 28
-        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         if handle.groupStart then
-            local origin = handle.groupOrigin
-            local result = ForeverBagMoverLayout.Translate(handle.groupStart,
-                x - origin.x, y - origin.y, width, height)
+            local result = ForeverBagMoverLayout.Translate(handle.groupStart, dx, dy, width, height)
             if result then
-                for bagKey, position in pairs(result) do Positions()[bagKey] = position end
+                for bagKey, position in pairs(result) do
+                    if not IsFollowing(bagKey) then Positions()[bagKey] = position end
+                end
             end
             ShowGuides()
         else
-            local gx, gy
+            local x, y, gx, gy = origin.x + dx, origin.y + dy, nil, nil
+            local bagWidth, bagHeight = ScaledSize(frame)
             if snapping and not IsAltKeyDown() then
+                -- Bags without a spot of their own make way for others, and bags
+                -- attached to the combined bag move with it. Snapping to a bag
+                -- that moves in response would make both shake.
+                local bags = {}
+                for _, bag in ipairs(VisibleBags()) do
+                    if SavedSpot(bag.key, bag.frame) and (key ~= "combined" or not IsAttached(bag.key)) then
+                        table.insert(bags, bag)
+                    end
+                end
                 x, y, gx, gy = ForeverBagMoverLayout.Snap(
-                    {key = key, x = x, y = y, w = frame:GetWidth() * scale,
-                        h = frame:GetHeight() * scale}, bags, width, height, spacing)
+                    {key = key, x = x, y = y, w = bagWidth, h = bagHeight}, bags, width, height, spacing)
             end
+            x, y = Clamp(x, y, bagWidth, bagHeight)
             Positions()[key] = {x = x, y = y}
             ShowGuides(gx, gy)
         end
@@ -460,7 +567,6 @@ local function Attach(frame)
 
     local function StopDragging()
         if handle.dragging then
-            handle:StopMovingOrSizing()
             SavePosition()
             if CanDrag() and not InCombatLockdown() then UpdateGlue(Positions(), VisibleBags()) end
             handle.dragging = false
@@ -497,25 +603,24 @@ local function Attach(frame)
     end)
     grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local function StopResize()
-        grip.origin = nil
         GameTooltip:Hide()
+        if not grip.origin then return end
+        grip.origin = nil
+        if draftPositions and not InCombatLockdown() then
+            UpdateGlue(draftPositions, VisibleBags())
+            Refresh()
+        end
     end
     grip.StopResize = StopResize
     grip:SetScript("OnHide", StopResize)
-    grip:SetScript("OnDragStop", function()
-        StopResize()
-        if draftPositions and not InCombatLockdown() then UpdateGlue(draftPositions, VisibleBags()) end
-    end)
+    grip:SetScript("OnDragStop", StopResize)
     grip:SetScript("OnDragStart", function()
         local key = GetBagKey(frame)
         if not draftPositions or not key or InCombatLockdown() then return end
         StopDragging()
         -- Pin bags still at Blizzard's default; keep glue so attached bags follow.
-        for _, bag in ipairs(VisibleBags()) do
-            if not HasPosition(draftPositions[bag.key]) then
-                draftPositions[bag.key] = {x = bag.x, y = bag.y}
-            end
-        end
+        PinBags(draftPositions, VisibleBags(), key)
+        UpdateGlue(draftPositions, VisibleBags())
         if not draftScales then
             draftScales = {}
             for bagKey, value in pairs(ForeverBagMoverDB.scales) do draftScales[bagKey] = value end
@@ -560,7 +665,9 @@ local function Attach(frame)
             local newWidth = bag.width * effectiveFactor
             local newLeft = origin.left + (bag.left - origin.left) * effectiveFactor
             local newTop = origin.top + (bag.top - origin.top) * effectiveFactor
-            draftPositions[bag.key] = {x = newLeft + newWidth, y = newTop}
+            if not IsFollowing(bag.key) then
+                draftPositions[bag.key] = {x = newLeft + newWidth, y = newTop}
+            end
         end
         Refresh()
     end)
@@ -571,26 +678,24 @@ local function Attach(frame)
         if CanDrag() and key and not InCombatLockdown() then
             handle.resize.StopResize()
             -- Detach visible bags from Blizzard's stack before moving one bag.
-            for other in pairs(handles) do
-                local otherKey = GetBagKey(other)
-                if otherKey and other:IsShown() and not HasPosition(Positions()[otherKey]) then
-                    local right, top = other:GetRight(), other:GetTop()
-                    if right and top then
-                        local scale = other:GetEffectiveScale() / UIParent:GetEffectiveScale()
-                        Positions()[otherKey] = {x = right * scale, y = top * scale}
-                    end
-                end
-            end
+            PinBags(Positions(), VisibleBags(), key)
             for other in pairs(handles) do ApplyPosition(other) end
             -- Blizzard stacks the reagent bag against the combined bag; keep
             -- that (and any bag the player placed against it) attached.
             UpdateGlue(Positions(), VisibleBags())
-            self.groupStart = moveGroup and VisibleBags() or nil
-            self.groupOrigin = CopyPositions(Positions())[key]
+            local bags = VisibleBags()
+            local origin
+            for _, bag in ipairs(bags) do
+                if bag.key == key then origin = bag end
+            end
+            if not origin then return end
+            local cursorX, cursorY = GetCursorPosition()
+            self.dragOrigin = {x = origin.x, y = origin.y, cursorX = cursorX / UIParent:GetEffectiveScale(),
+                cursorY = cursorY / UIParent:GetEffectiveScale()}
+            self.groupStart = moveGroup and bags or nil
             self.dragKey = key
             self.dragging = true
             UpdateHandleAlpha()
-            self:StartMoving()
         end
     end)
     handle:SetScript("OnDragStop", StopDragging)
@@ -608,11 +713,14 @@ local function Attach(frame)
         filter:Hide()
         local key = GetBagKey(frame)
         if key == "bag0" or key == "combined" then SyncKeyringSoon() end
+        -- Ready-made layouts are offered only for separate bags.
+        if key == "combined" and draftPositions then SyncPanel() end
     end)
     frame:HookScript("OnShow", function()
         Refresh()
         local key = GetBagKey(frame)
         if key == "bag0" or key == "combined" then SyncKeyringSoon() end
+        if key == "combined" and draftPositions then SyncPanel() end
     end)
     -- Resync the drag handle/grip whenever this frame moves, and re-assert our
     -- saved position if something else (e.g. Blizzard's own deferred default
@@ -650,29 +758,27 @@ UpdateHandleGeometry = function(frame, handle)
     end
     handle.UpdateAlpha()
     if CanDrag() and not InCombatLockdown() and frame:IsShown() and key and positioned then
-        if not handle.dragging then
-            local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-            local right, top, width = frame:GetRight(), frame:GetTop(), frame:GetWidth()
-            if handle.lastScale ~= scale or handle.lastRight ~= right
-                or handle.lastTop ~= top or handle.lastWidth ~= width then
-                handle.lastScale, handle.lastRight, handle.lastTop, handle.lastWidth =
-                    scale, right, top, width
-                handle:ClearAllPoints()
-                -- Keep dragging clear of the portrait, padlock/settings, and close button.
-                local leftInset = 40 * scale
-                handle.rightInset = (isFirstBag and 52 or 30) * scale
-                local dragWidth = math.max(1, width * scale - leftInset - handle.rightInset)
-                local dragHeight = 20 * scale
-                handle:SetSize(dragWidth, dragHeight)
-                local font = handle.baseFont
-                if font and handle.lastFontScale ~= scale then
-                    handle.lastFontScale = scale
-                    handle.label:SetFont(font.path, font.size * scale, font.flags)
-                end
-                handle.label:SetText(dragWidth >= 90 * scale and "Drag to move" or (dragWidth >= 28 * scale and "Drag" or ""))
-                handle:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT",
-                    right * scale - handle.rightInset, top * scale - 4 * scale)
+        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local right, top, width = frame:GetRight(), frame:GetTop(), frame:GetWidth()
+        if handle.lastScale ~= scale or handle.lastRight ~= right
+            or handle.lastTop ~= top or handle.lastWidth ~= width then
+            handle.lastScale, handle.lastRight, handle.lastTop, handle.lastWidth =
+                scale, right, top, width
+            handle:ClearAllPoints()
+            -- Keep dragging clear of the portrait, padlock/settings, and close button.
+            local leftInset = 40 * scale
+            local rightInset = (isFirstBag and 52 or 30) * scale
+            local dragWidth = math.max(1, width * scale - leftInset - rightInset)
+            local dragHeight = 20 * scale
+            handle:SetSize(dragWidth, dragHeight)
+            local font = handle.baseFont
+            if font and handle.lastFontScale ~= scale then
+                handle.lastFontScale = scale
+                handle.label:SetFont(font.path, font.size * scale, font.flags)
             end
+            handle.label:SetText(dragWidth >= 90 * scale and "Drag to move" or (dragWidth >= 28 * scale and "Drag" or ""))
+            handle:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT",
+                right * scale - rightInset, top * scale - 4 * scale)
         end
         handle:Show()
     else
@@ -802,6 +908,13 @@ local function InstallHook()
     end
 end
 
+local function StopAllDragging()
+    for _, handle in pairs(handles) do
+        handle.StopDragging()
+        handle.resize.StopResize()
+    end
+end
+
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -810,6 +923,8 @@ events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("UI_SCALE_CHANGED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+-- Clients without this event raise an error.
+pcall(events.RegisterEvent, events, "USE_COMBINED_BAGS_CHANGED")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
         if type(ForeverBagMoverSharedDB) ~= "table" then ForeverBagMoverSharedDB = {} end
@@ -831,6 +946,7 @@ events:SetScript("OnEvent", function(_, event, name)
                 position.glue = nil
             end
         end
+        ForeverBagMoverLayout.SplitStyles(ForeverBagMoverDB.positions)
         local savedScale = ForeverBagMoverDB.scale
         if type(savedScale) ~= "number" or savedScale ~= savedScale
             or savedScale < 50 or savedScale > 150 then
@@ -841,6 +957,10 @@ events:SetScript("OnEvent", function(_, event, name)
             if type(value) ~= "number" or value ~= value or value < 50 or value > 150 then
                 ForeverBagMoverDB.scales[key] = nil
             end
+        end
+        if not ForeverBagMoverDB.scalesSplit then
+            ForeverBagMoverLayout.SplitScales(ForeverBagMoverDB.scales)
+            ForeverBagMoverDB.scalesSplit = true
         end
         ForeverBagMoverDB.freeMove = ForeverBagMoverDB.freeMove == true
         ForeverBagMoverDB.hideButtons = ForeverBagMoverDB.hideButtons == true
@@ -856,18 +976,25 @@ events:SetScript("OnEvent", function(_, event, name)
     if ready then
         if event == "PLAYER_LOGIN" then RememberCharacter() end
         InstallHook()
+        -- Combat lockdown starts only after this event: finish any drag while
+        -- that is still allowed, then hide the controls.
+        if event == "PLAYER_REGEN_DISABLED" then
+            StopAllDragging()
+            NextFrame(Refresh)
+        end
         Refresh()
         CreateMinimapButton()
         if event == "PLAYER_REGEN_ENABLED" then SyncKeyring() end
+        -- Place the reopened bags once the switch has finished.
+        if event == "USE_COMBINED_BAGS_CHANGED" then
+            local function Update()
+                Refresh()
+                SyncPanel()
+            end
+            NextFrame(Update)
+        end
     end
 end)
-
-local function StopAllDragging()
-    for _, handle in pairs(handles) do
-        handle.StopDragging()
-        handle.resize.StopResize()
-    end
-end
 
 local function Relayout()
     if UpdateContainerFrameAnchors then UpdateContainerFrameAnchors() end
@@ -906,6 +1033,8 @@ local function ResetLayout()
     draftPositions = {}
     draftScales = {}
     draftScale = 100
+    designChoice = nil
+    SyncPanel()
     Relayout()
     -- The primary bag (bag0/combined) has no sibling to stack against, so
     -- Blizzard's own default placement for it can run a deferred second pass
@@ -924,9 +1053,6 @@ local function ResetLayout()
     Relayout()
     Message("Default layout preview. Choose Done to save or Cancel to restore.")
 end
-
--- Shows the current settings in the panel; does nothing until it is created.
-local SyncPanel = function() end
 
 local function SetButtonsHidden(hidden)
     if not ready then return end
@@ -998,7 +1124,7 @@ local function CreatePanelFrame()
     -- Blizzard's titled window, or a plain one on clients without the template.
     local framed, window = pcall(CreateFrame, "Frame", PANEL_NAME, UIParent, "BasicFrameTemplateWithInset")
     panel = framed and window or CreateFrame("Frame", PANEL_NAME, UIParent)
-    panel:SetSize(380, 356)
+    panel:SetSize(380, 384)
     panel:SetFrameStrata("DIALOG")
     -- The bags' drag bars and padlocks share this strata; stay above them.
     panel:SetFrameLevel(500)
@@ -1105,11 +1231,11 @@ local function CreatePanel()
     end
     -- A dropdown of names, or a button that cycles through them (right-click
     -- goes back) on clients without the dropdown template.
-    local function AddPicker(name, top, names, prompt, empty, get, set)
+    local function AddPicker(name, top, width, names, prompt, empty, get, set)
         if DoesTemplateExist and DoesTemplateExist("WowStyle1DropdownTemplate") then
             local dropdown = CreateFrame("DropdownButton", name, panel, "WowStyle1DropdownTemplate")
             dropdown:SetPoint("LEFT", panel, "TOPLEFT", 84, top - 11)
-            dropdown:SetWidth(196)
+            dropdown:SetWidth(width)
             dropdown:SetupMenu(function(_, root)
                 if root.SetScrollMode then root:SetScrollMode(300) end
                 local choices = names()
@@ -1127,7 +1253,7 @@ local function CreatePanel()
         end
         local button
         local function Sync() button:SetText(get() or (#names() > 0 and prompt or empty)) end
-        button = AddButton(name, "", 84, top, 196, function(_, mouseButton)
+        button = AddButton(name, "", 84, top, width, function(_, mouseButton)
             local choices = names()
             if #choices == 0 then return end
             local step = mouseButton == "RightButton" and -1 or 1
@@ -1152,8 +1278,43 @@ local function CreatePanel()
             return
         end
         for key, position in pairs(result) do draftPositions[key] = position end
+        designChoice = nil
+        SyncPanel()
         Refresh()
         UpdateGlue(draftPositions, VisibleBags())
+    end
+    -- Blizzard only counts the right action bars in their default spot, so
+    -- also look at where the bars really are.
+    local function RightBarWidth()
+        local width = EditModeUtil and EditModeUtil.GetRightActionBarWidth
+            and EditModeUtil:GetRightActionBarWidth() or 0
+        local bars = {}
+        for _, name in ipairs({"MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7",
+            "MultiBarBottomLeft", "MultiBarBottomRight", "MainActionBar", "MainMenuBar", "PetActionBar", "StanceBar"}) do
+            local bar = _G[name]
+            local left = bar and bar:IsVisible() and bar:GetLeft()
+            if left then
+                local scale = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+                local w, h = bar:GetWidth() * scale, bar:GetHeight() * scale
+                table.insert(bars, {left = left * scale, right = left * scale + w, w = w, h = h})
+            end
+        end
+        return math.max(width, ForeverBagMoverLayout.RightBarWidth(bars, UIParent:GetWidth()))
+    end
+    local function ApplyDesign(name)
+        if not draftPositions or InCombatLockdown() then return end
+        StopAllDragging()
+        local bags = VisibleBags()
+        if #bags == 0 then Message("Open your bags first.") return end
+        local result = ForeverBagMoverLayout.Design(bags, name, spacing, UIParent:GetWidth(),
+            UIParent:GetHeight() - 28, RightBarWidth() + 10, CONTAINER_OFFSET_Y or 85)
+        if not result then
+            Message(name .. " will not fit on screen. Try a smaller gap, smaller bags, or another layout.")
+            return
+        end
+        for key, position in pairs(result) do draftPositions[key] = position end
+        designChoice = name
+        Refresh()
     end
     Heading("Arrange", "Preview until you click Done", -30)
     AddButton("ForeverBagMoverRow", "Row", 16, -56, 68, function() Arrange("row") end)
@@ -1177,17 +1338,22 @@ local function CreatePanel()
         gapLabel:SetText("Gap: " .. spacing)
     end)
     gap:SetValue(spacing)
-    AddCheckbox("ForeverBagMoverSnap", "Snap to edges", 14, -82, function() return snapping end, function(checked)
+    Text("Layout", 16, -84)
+    AddPicker("ForeverBagMoverDesign", -84, 196,
+        function() return UsingCombinedBags() and {} or ForeverBagMoverLayout.Designs end,
+        "Choose a layout", "Separate bags only",
+        function() return not UsingCombinedBags() and designChoice or nil end, ApplyDesign)
+    AddCheckbox("ForeverBagMoverSnap", "Snap to edges", 14, -110, function() return snapping end, function(checked)
         if InCombatLockdown() then return end
         snapping = checked
         ShowGuides()
     end)
-    AddCheckbox("ForeverBagMoverGroup", "Move as group", 190, -82, function() return moveGroup end, function(checked)
+    AddCheckbox("ForeverBagMoverGroup", "Move as group", 190, -110, function() return moveGroup end, function(checked)
         if InCombatLockdown() then return end
         StopAllDragging()
         moveGroup = checked
     end)
-    Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -106)
+    Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -134)
 
     local presetChoice, characterChoice
     local function Preview(snapshot)
@@ -1196,32 +1362,56 @@ local function CreatePanel()
         if not restored then Message("That layout is missing or invalid.") return end
         StopAllDragging()
         draftPositions = restored
+        designChoice = nil
+        SyncPanel()
         Relayout()
         Message("Layout preview loaded. Choose Done to keep it or Cancel to restore.")
     end
-    Heading("Saved layouts", "Presets are shared and save immediately", -132)
-    Text("Preset", 16, -158)
+    Heading("Saved layouts", "Presets are shared and save immediately", -160)
+    Text("Preset", 16, -186)
     local nameBox = CreateFrame("EditBox", "ForeverBagMoverPresetName", panel, "InputBoxTemplate")
-    AddPicker("ForeverBagMoverPresetSelect", -158,
+    AddPicker("ForeverBagMoverPresetSelect", -186, 144,
         function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.presets) end,
         "Choose a preset", "No saved presets",
         function() return presetChoice end,
-        function(name)
-            presetChoice = name
-            nameBox:SetText(name)
-        end)
-    AddButton("ForeverBagMoverLoadPreset", "Load", 288, -158, 76, function()
+        function(name) presetChoice = name end)
+    AddButton("ForeverBagMoverLoadPreset", "Load", 232, -186, 60, function()
         if not presetChoice then Message("Choose a preset to load first.") return end
         Preview(ForeverBagMoverSharedDB.presets[presetChoice])
     end)
-    Text("Save as", 16, -186)
+    -- Deleting cannot be undone, so it takes a second click. Moving off the
+    -- button calls it off, and an accidental double-click does not count.
+    local confirming, askedAt
+    local deleteButton = AddButton("ForeverBagMoverDeletePreset", "Delete", 296, -186, 68, function(self)
+        if not presetChoice then Message("Choose a preset to delete first.") return end
+        if confirming ~= presetChoice then
+            confirming, askedAt = presetChoice, GetTime()
+            self:SetText("Confirm?")
+            Message("Click again to delete the preset " .. presetChoice .. " for all your characters.")
+            return
+        end
+        if GetTime() - askedAt < 0.3 then return end
+        local name = presetChoice
+        ForeverBagMoverSharedDB.presets[name] = nil
+        presetChoice = nil
+        SyncPanel()
+        Message("Deleted preset: " .. name)
+    end)
+    local function StopConfirming()
+        confirming = nil
+        deleteButton:SetText("Delete")
+    end
+    deleteButton:SetScript("OnLeave", StopConfirming)
+    deleteButton:SetScript("OnHide", StopConfirming)
+    table.insert(syncs, StopConfirming)
+    Text("Save as", 16, -214)
     nameBox:SetSize(188, 22)
-    nameBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 91, -186)
+    nameBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 91, -214)
     nameBox:SetAutoFocus(false)
     nameBox:SetMaxLetters(40)
     nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     nameBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    AddButton("ForeverBagMoverSavePreset", "Save", 288, -186, 76, function()
+    AddButton("ForeverBagMoverSavePreset", "Save", 288, -214, 76, function()
         if not draftPositions or InCombatLockdown() then return end
         local name = ForeverBagMoverPresets.Name(nameBox:GetText())
         if not name then Message("Enter a preset name (1-40 characters; no | or control characters).") return end
@@ -1230,42 +1420,41 @@ local function CreatePanel()
         -- record which bags sit against the combined bag so the preset keeps them glued.
         local bags = VisibleBags()
         local positions = CopyPositions(draftPositions)
-        for _, bag in ipairs(bags) do
-            if not HasPosition(positions[bag.key]) then positions[bag.key] = {x = bag.x, y = bag.y} end
-        end
+        PinBags(positions, bags)
         UpdateGlue(positions, bags)
         ForeverBagMoverSharedDB.presets[name] = ForeverBagMoverPresets.Capture(
             positions, UIParent:GetWidth(), UIParent:GetHeight())
         presetChoice = name
         SyncPanel()
+        nameBox:SetText("")
         nameBox:ClearFocus()
         Message("Saved account-wide preset: " .. name)
     end)
-    Text("Copy from", 16, -214)
-    AddPicker("ForeverBagMoverCharacterSelect", -214,
+    Text("Copy from", 16, -242)
+    AddPicker("ForeverBagMoverCharacterSelect", -242, 196,
         function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.characters, CharacterKey()) end,
         "Choose a character", "No other characters yet",
         function() return characterChoice end,
         function(name) characterChoice = name end)
-    AddButton("ForeverBagMoverCopyCharacter", "Copy", 288, -214, 76, function()
+    AddButton("ForeverBagMoverCopyCharacter", "Copy", 288, -242, 76, function()
         if not characterChoice then Message("Log into an alt with this version, then choose it here.") return end
         Preview(ForeverBagMoverSharedDB.characters[characterChoice])
     end)
 
-    Heading("Settings", "Saved immediately; Cancel does not undo", -242)
-    AddCheckbox("ForeverBagMoverFreeMove", "Always movable", 14, -266, FreeMove, SetFreeMove)
-    AddCheckbox("ForeverBagMoverKeyringWithBags", "Key ring with bags", 190, -266,
+    Heading("Settings", "Saved immediately; Cancel does not undo", -270)
+    AddCheckbox("ForeverBagMoverFreeMove", "Always movable", 14, -294, FreeMove, SetFreeMove)
+    AddCheckbox("ForeverBagMoverKeyringWithBags", "Key ring with bags", 190, -294,
         function() return ForeverBagMoverDB.keyringWithBags end, SetKeyringWithBags)
-    AddCheckbox("ForeverBagMoverButtonsVisibility", "Show bag buttons", 14, -290,
+    AddCheckbox("ForeverBagMoverButtonsVisibility", "Show bag buttons", 14, -318,
         function() return not ForeverBagMoverDB.hideButtons end,
         function(checked) SetButtonsHidden(not checked) end)
-    AddCheckbox("ForeverBagMoverMinimapVisibility", "Show minimap icon", 190, -290,
+    AddCheckbox("ForeverBagMoverMinimapVisibility", "Show minimap icon", 190, -318,
         function() return not ForeverBagMoverDB.hideMinimap end,
         function(checked) SetMinimapHidden(not checked) end)
 
-    AddButton("ForeverBagMoverReset", "Reset layout", 16, -322, 104, ResetLayout)
-    AddButton("ForeverBagMoverCancel", "Cancel", 196, -322, 82, function() FinishArrange(false) end)
-    AddButton("ForeverBagMoverDone", "Done", 282, -322, 82, function() FinishArrange(true) end)
+    AddButton("ForeverBagMoverReset", "Reset layout", 16, -350, 104, ResetLayout)
+    AddButton("ForeverBagMoverCancel", "Cancel", 196, -350, 82, function() FinishArrange(false) end)
+    AddButton("ForeverBagMoverDone", "Done", 282, -350, 82, function() FinishArrange(true) end)
 end
 
 BeginArrange = function()
@@ -1275,6 +1464,7 @@ BeginArrange = function()
     end
     if not draftPositions then
         draftPositions = CopyPositions(ForeverBagMoverDB.positions)
+        designChoice = nil
     end
     RememberCharacter()
     CreatePanel()
