@@ -19,6 +19,10 @@ local FinishArrange
 local designChoice
 -- Shows the current settings in the panel; does nothing until it is created.
 local SyncPanel = function() end
+-- Shows which preset the bags match after the draft layout changed; also does
+-- nothing until the panel is created. Pass true when opening the panel to drop
+-- an earlier pick.
+local LayoutChanged = function() end
 
 local function Message(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cff80d0ffForever Bag Mover:|r " .. text)
@@ -275,7 +279,8 @@ local function VisibleBags()
                 local x, y
                 if HasPosition(position) then x, y = Clamp(position.x, position.y, width, height)
                 else x, y = right * scale, top * scale end
-                table.insert(bags, {key = key, frame = frame, x = x, y = y, w = width, h = height})
+                table.insert(bags, {key = key, frame = frame, x = x, y = y, w = width, h = height,
+                    placed = HasPosition(position)})
             end
         end
     end
@@ -576,6 +581,7 @@ local function Attach(frame)
             -- Free-move drops write saved positions directly; keep the alt copy current.
             if not draftPositions then RememberCharacter() end
             Refresh()
+            LayoutChanged()
         end
     end
     handle.StopDragging = StopDragging
@@ -609,6 +615,7 @@ local function Attach(frame)
         if draftPositions and not InCombatLockdown() then
             UpdateGlue(draftPositions, VisibleBags())
             Refresh()
+            LayoutChanged()
         end
     end
     grip.StopResize = StopResize
@@ -715,12 +722,14 @@ local function Attach(frame)
         if key == "bag0" or key == "combined" then SyncKeyringSoon() end
         -- Ready-made layouts are offered only for separate bags.
         if key == "combined" and draftPositions then SyncPanel() end
+        if key and draftPositions then NextFrame(LayoutChanged) end
     end)
     frame:HookScript("OnShow", function()
         Refresh()
         local key = GetBagKey(frame)
         if key == "bag0" or key == "combined" then SyncKeyringSoon() end
         if key == "combined" and draftPositions then SyncPanel() end
+        if key and draftPositions then NextFrame(LayoutChanged) end
     end)
     -- Resync the drag handle/grip whenever this frame moves, and re-assert our
     -- saved position if something else (e.g. Blizzard's own deferred default
@@ -1051,6 +1060,7 @@ local function ResetLayout()
         end
     end
     Relayout()
+    LayoutChanged()
     Message("Default layout preview. Choose Done to save or Cancel to restore.")
 end
 
@@ -1199,6 +1209,7 @@ local function CreatePanel()
         line:SetColorTexture(1, 0.78, 0.3, 0.35)
         line:SetSize(348, 1)
         line:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, top - 20)
+        return detail
     end
     local function AddButton(name, text, x, top, width, action)
         local button = CreateFrame("Button", name, panel, "UIPanelButtonTemplate")
@@ -1282,6 +1293,7 @@ local function CreatePanel()
         SyncPanel()
         Refresh()
         UpdateGlue(draftPositions, VisibleBags())
+        LayoutChanged()
     end
     -- Blizzard only counts the right action bars in their default spot, so
     -- also look at where the bars really are.
@@ -1315,6 +1327,7 @@ local function CreatePanel()
         for key, position in pairs(result) do draftPositions[key] = position end
         designChoice = name
         Refresh()
+        LayoutChanged()
     end
     Heading("Arrange", "Preview until you click Done", -30)
     AddButton("ForeverBagMoverRow", "Row", 16, -56, 68, function() Arrange("row") end)
@@ -1356,6 +1369,51 @@ local function CreatePanel()
     Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -134)
 
     local presetChoice, characterChoice
+    -- The bag style a preset needs, if that is not the one in use.
+    local function OtherStyle(snapshot)
+        local style = ForeverBagMoverPresets.Style(snapshot)
+        if style and style ~= (UsingCombinedBags() and "combined" or "separate") then
+            return style == "combined" and "the combined bag" or "separate bags"
+        end
+    end
+    -- True when loading a preset would leave every open bag where it is.
+    local function Matches(snapshot)
+        if OtherStyle(snapshot) then return false end
+        local restored = ForeverBagMoverPresets.Restore(snapshot, UIParent:GetWidth(), UIParent:GetHeight())
+        if not restored then return false end
+        local bags, draft, wanted = VisibleBags(), draftPositions, {}
+        draftPositions = restored
+        for _, bag in ipairs(VisibleBags()) do wanted[bag.key] = bag end
+        draftPositions = draft
+        local found = false
+        for _, bag in ipairs(bags) do
+            local target = wanted[bag.key]
+            if target and target.placed then
+                if math.abs(target.x - bag.x) > 1 or math.abs(target.y - bag.y) > 1 then return false end
+                found = true
+            elseif bag.placed then
+                return false
+            end
+        end
+        return found
+    end
+    -- The preset shown because the bags match it. A preset picked to load or
+    -- delete stays picked while the layout changes.
+    local matching
+    LayoutChanged = function(opening)
+        if not draftPositions or not (opening or VisibleBags()[1]) then return end
+        local presets, match = ForeverBagMoverSharedDB.presets, nil
+        if presetChoice and Matches(presets[presetChoice]) then
+            match = presetChoice
+        else
+            for _, name in ipairs(ForeverBagMoverPresets.Names(presets)) do
+                if Matches(presets[name]) then match = name break end
+            end
+        end
+        if match or opening or presetChoice == matching then presetChoice = match end
+        matching = match
+        SyncPanel()
+    end
     local function Preview(snapshot)
         if not draftPositions or InCombatLockdown() then return end
         local restored = ForeverBagMoverPresets.Restore(snapshot, UIParent:GetWidth(), UIParent:GetHeight())
@@ -1365,18 +1423,34 @@ local function CreatePanel()
         designChoice = nil
         SyncPanel()
         Relayout()
+        LayoutChanged()
         Message("Layout preview loaded. Choose Done to keep it or Cancel to restore.")
     end
-    Heading("Saved layouts", "Presets are shared and save immediately", -160)
+    local presetNote = Heading("Saved layouts", "", -160)
+    local function SyncPresetNote()
+        local other = presetChoice and OtherStyle(ForeverBagMoverSharedDB.presets[presetChoice])
+        presetNote:SetText(other and "|cffff5050This preset is for " .. other .. "|r"
+            or "Presets are shared and save immediately")
+    end
+    table.insert(syncs, SyncPresetNote)
     Text("Preset", 16, -186)
     local nameBox = CreateFrame("EditBox", "ForeverBagMoverPresetName", panel, "InputBoxTemplate")
     AddPicker("ForeverBagMoverPresetSelect", -186, 144,
         function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.presets) end,
         "Choose a preset", "No saved presets",
         function() return presetChoice end,
-        function(name) presetChoice = name end)
+        function(name)
+            presetChoice = name
+            SyncPresetNote()
+        end)
     AddButton("ForeverBagMoverLoadPreset", "Load", 232, -186, 60, function()
         if not presetChoice then Message("Choose a preset to load first.") return end
+        local other = OtherStyle(ForeverBagMoverSharedDB.presets[presetChoice])
+        if other then
+            Message("The preset " .. presetChoice .. " was saved with " .. other .. ". Switch to " .. other
+                .. " from the menu on the backpack's icon, then load it. Nothing was changed.")
+            return
+        end
         Preview(ForeverBagMoverSharedDB.presets[presetChoice])
     end)
     -- Deleting cannot be undone, so it takes a second click. Moving off the
@@ -1422,9 +1496,10 @@ local function CreatePanel()
         local positions = CopyPositions(draftPositions)
         PinBags(positions, bags)
         UpdateGlue(positions, bags)
-        ForeverBagMoverSharedDB.presets[name] = ForeverBagMoverPresets.Capture(
-            positions, UIParent:GetWidth(), UIParent:GetHeight())
-        presetChoice = name
+        local snapshot = ForeverBagMoverPresets.Capture(positions, UIParent:GetWidth(), UIParent:GetHeight())
+        snapshot.style = UsingCombinedBags() and "combined" or "separate"
+        ForeverBagMoverSharedDB.presets[name] = snapshot
+        presetChoice, matching = name, name
         SyncPanel()
         nameBox:SetText("")
         nameBox:ClearFocus()
@@ -1462,7 +1537,8 @@ BeginArrange = function()
         Message("Arrange bags after leaving combat.")
         return
     end
-    if not draftPositions then
+    local opening = not draftPositions
+    if opening then
         draftPositions = CopyPositions(ForeverBagMoverDB.positions)
         designChoice = nil
     end
@@ -1471,6 +1547,7 @@ BeginArrange = function()
     SyncPanel()
     if OpenAllBags then OpenAllBags() elseif OpenBackpack then OpenBackpack() end
     Refresh()
+    LayoutChanged(opening)
     Message(FreeMove() and "Arrange mode. Drag titles or corners, then choose Done to save."
         or "All bags unlocked. Drag their highlighted titles, then choose Done to save.")
 end

@@ -125,6 +125,12 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
   Saving the same name replaces that preset; Cancel does not undo a preset save.
 - Pick a name from the **Preset** dropdown, then click **Load**.
   Loading changes only the preview. Choose Done to apply it or Cancel to undo.
+- When you open the panel, the **Preset** box shows the preset your open bags
+  match in the current bag style, if any. Bag sizes are not compared.
+- A preset belongs to the bag style it was saved with, separate or combined.
+  Picking one for the other style shows a warning, and **Load** changes nothing
+  until you switch styles from the menu on the backpack's icon. Older presets
+  that hold both styles load in either; save them again to set their style.
 - To remove a preset, pick it, click **Delete**, then click **Confirm?**. Moving
   the mouse off the button calls it off. This deletes it for all your characters
   right away; Cancel does not bring it back. Your bags do not move.

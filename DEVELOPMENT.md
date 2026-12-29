@@ -54,6 +54,27 @@ After the user accepts in-game results and requests release preparation:
 
 ## Current work — 2026-12-28
 
+### Warning for presets of the other bag style
+
+- Requested by the user: loading a preset saved with the other bag style seemed
+  to do nothing. Presets now store `style`; picking a mismatched one shows a red
+  note in the panel, and **Load** refuses with a chat message. Older presets are
+  judged by their positions and load as before if they hold both styles. Copies
+  from other characters are not checked, since they hold both styles.
+- Base commit 529659f, uncommitted, together with the work below.
+  `scripts/check.ps1` passed locally. In game: the user reported on 2026-12-28
+  that it works. No version change.
+
+### Preset box shows the matching preset
+
+- Requested by the user. Opening the panel selects the preset that every open bag
+  matches within 1 pixel, and layout changes update it. A preset picked to load
+  or delete stays picked. Only open bags are compared, so only the current bag
+  style; sizes are not part of presets.
+- Base commit 529659f, uncommitted. `scripts/check.ps1` passed locally (luacheck,
+  Python tests, TOC check). In game: accepted together with the entry above.
+  No version change.
+
 ### In-game test and fixes
 
 - Test build: 7b99cea plus the uncommitted work below. User results, 2026-12-28:

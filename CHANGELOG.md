@@ -17,6 +17,10 @@
 - Fixed the settings panel and drag bars staying open in combat. They now hide
   when combat starts and return, with unsaved changes, when it ends.
 - Fixed the "Drag to move" bar sliding off its bag at the screen edges.
+- The **Preset** box now shows which preset your bags match, also after a reload.
+- Presets now remember whether they were saved with separate bags or the combined
+  bag. Picking one for the other kind shows a warning, and loading it changes
+  nothing until you switch.
 - The **Save as** box clears after saving and is no longer filled in when you
   pick a preset. To replace a preset, type its name again.
 - Saved presets can now be deleted: pick one, click **Delete**, and click again

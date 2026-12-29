@@ -421,6 +421,15 @@ def main() -> None:
         restored.bag0.x = 0
         assert(snapshot.positions.bag0.x == 0.5)
         assert(presets.Restore({version = 2}, 800, 500) == nil)
+        local function Style(style, ...)
+            local positions = {}
+            for _, key in ipairs({...}) do positions[key] = {x = 1, y = 1} end
+            return presets.Style({version = 1, style = style, positions = positions})
+        end
+        assert(Style('separate', 'combined') == 'separate' and Style('combined', 'bag0') == 'combined')
+        assert(Style(nil, 'combined', 'bag5', 'keyring') == 'combined' and Style(nil, 'bag2') == 'separate')
+        assert(Style(nil, 'combined', 'bag0') == nil and Style('odd', 'keyring') == nil, 'Unknown is not guessed')
+        assert(presets.Style({}) == nil and presets.Style(nil) == nil)
         assert(presets.Restore({version = 1, positions = {bag0 = {x = 'oops', y = 1}}}, 800, 500) == nil)
 
         SlashCmdList.FOREVERBAGMOVER('')
@@ -429,11 +438,15 @@ def main() -> None:
         ForeverBagMoverPresetName:SetText('Questing')
         ForeverBagMoverSavePreset.scripts.OnClick()
         assert(ForeverBagMoverSharedDB.presets.Questing.version == 1)
+        assert(ForeverBagMoverSharedDB.presets.Questing.style == 'separate')
         assert(ForeverBagMoverPresetName:GetText() == '', 'Saving clears the name box')
         assert(ForeverBagMoverDB.positions.bag0.x == previous)
         ForeverBagMoverCancel.scripts.OnClick()
         SlashCmdList.FOREVERBAGMOVER('')
+        assert(ForeverBagMoverPresetSelect.text == 'Choose a preset', 'The bags do not match the preset')
+        ForeverBagMoverPresetSelect.scripts.OnClick(ForeverBagMoverPresetSelect, 'LeftButton')
         ForeverBagMoverLoadPreset.scripts.OnClick()
+        assert(ForeverBagMoverPresetSelect.text == 'Questing')
         assert(ContainerFrame1.point[4] == 210)
         assert(ForeverBagMoverDB.positions.bag0.x == previous)
         ForeverBagMoverCancel.scripts.OnClick()
@@ -922,8 +935,11 @@ def check_glue_and_keyring() -> None:
         function methods:CreateTexture()
             return setmetatable({scripts = {}, shown = true}, {__index = methods})
         end
+        allText = {}
         function methods:CreateFontString()
-            return setmetatable({scripts = {}, shown = true}, {__index = methods})
+            local text = setmetatable({scripts = {}, shown = true}, {__index = methods})
+            table.insert(allText, text)
+            return text
         end
         function methods:GetLeft() return self.left or 100 end
         function methods:GetStringWidth() return 80 end
@@ -1480,6 +1496,111 @@ def check_glue_and_keyring() -> None:
         SlashCmdList.FOREVERBAGMOVER('done')
         C_Timer = nil
         assert(ForeverBagMoverDB.positions['combined-bag5'].glue.h == 'left', 'The interrupted drag was kept')
+
+        -- The preset box names the preset the bags match.
+        altDown = true
+        ForeverBagMoverDB.scales = {}
+        local shared = ForeverBagMoverSharedDB
+        local function Snapshot(source) return ForeverBagMoverPresets.Capture(source, 1920, 1080) end
+        shared.presets = {Broken = {}, Here = Snapshot({combined = {x = 1300, y = 700}}),
+            Separate = Snapshot({bag0 = {x = 500, y = 500}}), There = Snapshot({combined = {x = 900, y = 700}})}
+        local function Shown()
+            local name
+            for _, entry in ipairs(presets.menuEntries) do
+                if entry.isSelected and entry.isSelected() then
+                    assert(not name)
+                    name = entry.text
+                end
+            end
+            return name
+        end
+        local function Pick(name)
+            for _, entry in ipairs(presets.menuEntries) do
+                if entry.text == name then entry.choose() end
+            end
+        end
+        LoadWith({combined = {x = 1300, y = 700}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == 'Here', 'Opening the panel shows the matching preset')
+        Drag(combinedHandle, 1200, 700)
+        assert(Shown() == nil, 'Moving a bag clears it')
+        Drag(combinedHandle, 1300, 700)
+        assert(Shown() == 'Here', 'Moving it back shows it again')
+        Drag(reagentHandle, 500, 900)
+        assert(Shown() == nil, 'Every open bag counts')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        SlashCmdList.FOREVERBAGMOVER('')
+        Pick('There')
+        Drag(combinedHandle, 1250, 700)
+        assert(Shown() == 'There', 'A preset picked to load stays picked')
+        ForeverBagMoverLoadPreset.scripts.OnClick()
+        assert(Shown() == 'There' and ContainerFrameCombinedBags.point[4] == 900)
+        ContainerFrame1:Hide()
+        ContainerFrame2:Hide()
+        ContainerFrameCombinedBags:Hide()
+        assert(Shown() == 'There', 'Closing the bags changes nothing')
+        for _, bag in ipairs({ContainerFrameCombinedBags, ContainerFrame1, ContainerFrame2}) do bag:Show() end
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == 'Here', 'Reopening shows the match, not the earlier pick')
+        ForeverBagMoverReset.scripts.OnClick()
+        assert(Shown() == nil, 'Reset clears it')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        Drag(combinedHandle, 1000, 700)
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == nil, 'Bags moved with Always movable no longer match')
+        Pick('There')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == nil, 'An earlier pick is dropped when nothing matches')
+        ForeverBagMoverPresetName:SetText('New')
+        ForeverBagMoverSavePreset.scripts.OnClick()
+        assert(Shown() == 'New')
+        SlashCmdList.FOREVERBAGMOVER('done')
+        events.scripts.OnEvent(events, 'ADDON_LOADED', 'ForeverBagMover')
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == 'New', 'A saved preset is shown after a reload')
+        assert(ForeverBagMoverDB.positions.bag0 == nil, 'Comparing presets leaves the layout alone')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        -- A bag the player placed counts even if the preset does not know it.
+        cvars.combinedBags = false
+        ContainerFrameCombinedBags:Hide()
+        shared.presets = {Reagent = Snapshot({bag5 = {x = 500, y = 500}})}
+        LoadWith({bag5 = {x = 500, y = 500}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == 'Reagent', 'Separate bags are matched too')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        LoadWith({bag5 = {x = 500, y = 500}, keyring = {x = 900, y = 300}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == nil, 'A placed bag missing from the preset is a difference')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+
+        -- A preset saved with the other bag style is refused, with a warning.
+        local function Warning()
+            for _, frame in ipairs(allText) do
+                if frame.text and frame.text:find('This preset is for', 1, true) then return frame.text end
+            end
+        end
+        local said
+        DEFAULT_CHAT_FRAME.AddMessage = function(_, text) said = text end
+        shared.presets = {Both = Snapshot({combined = {x = 900, y = 700}, bag5 = {x = 600, y = 600}})}
+        shared.presets.Both.style = 'combined'
+        LoadWith({bag5 = {x = 600, y = 600}})
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(Shown() == nil and not Warning(), 'A preset for the other style does not match')
+        Pick('Both')
+        assert(Warning():find('the combined bag', 1, true), 'Picking it warns at once')
+        Drag(reagentHandle, 700, 800)
+        ForeverBagMoverLoadPreset.scripts.OnClick()
+        assert(said:find('Both was saved with the combined bag', 1, true))
+        assert(At(ContainerFrame1, 700, 800), 'Nothing is loaded')
+        cvars.combinedBags = true
+        ContainerFrameCombinedBags:Show()
+        events.scripts.OnEvent(events, 'USE_COMBINED_BAGS_CHANGED', true)
+        assert(not Warning(), 'Switching the bag style clears the warning')
+        ForeverBagMoverLoadPreset.scripts.OnClick()
+        assert(At(ContainerFrameCombinedBags, 900, 700) and Shown() == 'Both', 'Then it loads')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
         altDown = false
     ''')
 

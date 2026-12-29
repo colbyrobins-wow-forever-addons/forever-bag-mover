@@ -50,6 +50,21 @@ function ForeverBagMoverPresets.Restore(snapshot, width, height)
     return positions
 end
 
+-- The bag style a preset was saved with, "combined" or "separate". Presets from
+-- before that was recorded count only if they hold a single style; else nil.
+function ForeverBagMoverPresets.Style(snapshot)
+    if type(snapshot) ~= "table" then return nil end
+    if snapshot.style == "combined" or snapshot.style == "separate" then return snapshot.style end
+    if type(snapshot.positions) ~= "table" then return nil end
+    local combined, separate = snapshot.positions.combined ~= nil, false
+    for key in pairs(snapshot.positions) do
+        -- The reagent bag (bag5) and key ring were shared by both styles.
+        if type(key) == "string" and key:match("^bag[0-4]$") then separate = true end
+    end
+    if combined == separate then return nil end
+    return combined and "combined" or "separate"
+end
+
 function ForeverBagMoverPresets.Name(value)
     local name = value:match("^%s*(.-)%s*$")
     if name == "" or #name > 40 or name:find("[%c|]") then return nil end
