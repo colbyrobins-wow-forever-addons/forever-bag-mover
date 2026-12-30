@@ -52,6 +52,17 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-29: Published 0.10.2
+
+- At the user's request, pushed `main` (CI passed), then the `v0.10.2` tag. The
+  tag workflow passed: the packager uploaded
+  `ForeverBagMover-v0.10.2-forever.zip` (1.60.1 release) to CurseForge project
+  1702198 and created the GitHub Release.
+- Downloaded the GitHub Release ZIP: it holds the five addon files, each
+  matching the `v0.10.2` tag apart from line endings. CurseForge moderation
+  status and the public page were not checked here.
+- In-game checks of the filter reset are still pending; see its entry below.
+
 ## 2026-12-29: Release preparation 0.10.2
 
 - At the user's request ("deploy it"), as release authorization; no in-game
