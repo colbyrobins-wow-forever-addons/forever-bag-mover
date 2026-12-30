@@ -34,6 +34,17 @@ function filters.IsDimmed(button)
     return overlay ~= nil and overlay:IsShown()
 end
 
+-- Newer clients report items that cannot be equipped as NON_EQUIP_IGNORE. Bags,
+-- quivers, and ammo have a slot but are not gear.
+local notGear = {
+    [""] = true,
+    INVTYPE_NON_EQUIP = true,
+    INVTYPE_NON_EQUIP_IGNORE = true,
+    INVTYPE_BAG = true,
+    INVTYPE_QUIVER = true,
+    INVTYPE_AMMO = true,
+}
+
 function filters.Matches(category, info, classID, equipLoc, quest)
     if not category then return true end
     if not info or not info.itemID then return false end
@@ -43,7 +54,7 @@ function filters.Matches(category, info, classID, equipLoc, quest)
     end
     if category == "reagents" then return classID == 5 or classID == 7 end
     if category == "equipment" then
-        return equipLoc ~= nil and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP"
+        return equipLoc ~= nil and not notGear[equipLoc]
     end
     return false
 end

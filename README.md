@@ -40,7 +40,8 @@ Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
 **All items** clears the filter and search. Food, Drinks, and Potions use the
 client's built-in search terms; matching depends on the client's search behavior.
 Other filters use item metadata: quest flags/class, reagent/trade-goods classes,
-equipment slots, and poor quality. Reagents includes crafting trade goods.
+equipment slots (not bags, quivers, or ammo), and poor quality. Reagents
+includes crafting trade goods.
 The selected category also applies when editing the search box manually.
 Filters apply across open inventory bags and dim nonmatching items.
 The button and dropdown hide during combat along with the padlock.

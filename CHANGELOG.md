@@ -1,3 +1,8 @@
+# Unreleased
+
+- Fixed the **Equipment** filter, which dimmed nothing. It now dims everything
+  except gear; bags, quivers, and ammo no longer count as equipment.
+
 # 0.10.0 - 2026-12-28
 
 - Redesigned `/fbm` panel, grouped into **Arrange**, **Saved layouts**, and

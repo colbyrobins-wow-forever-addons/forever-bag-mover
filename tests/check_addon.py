@@ -486,7 +486,13 @@ def main() -> None:
         assert(filters.Matches('reagents', info, 5))
         assert(not filters.Matches('reagents', info, 2))
         assert(filters.Matches('equipment', info, 4, 'INVTYPE_HEAD'))
+        assert(filters.Matches('equipment', info, 2, 'INVTYPE_2HWEAPON'))
         assert(not filters.Matches('equipment', info, 4, ''))
+        assert(not filters.Matches('equipment', info, 0, nil))
+        for _, location in ipairs({'INVTYPE_NON_EQUIP', 'INVTYPE_NON_EQUIP_IGNORE',
+            'INVTYPE_BAG', 'INVTYPE_QUIVER', 'INVTYPE_AMMO'}) do
+            assert(not filters.Matches('equipment', info, 0, location), location .. ' is not equipment')
+        end
         assert(not filters.Matches('junk', nil))
         local button = CreateFrame()
         button.GetBagID = function() return 0 end
@@ -505,6 +511,18 @@ def main() -> None:
         filters.selected = 1
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'All items must clear dimming')
+        local savedItem = C_Item
+        local location = 'INVTYPE_NON_EQUIP_IGNORE'
+        C_Item = {GetItemInfoInstant = function(id) return id, '', '', location, 1, 0, 0 end}
+        filters.selected = 7
+        filters.Apply(ContainerFrame1, 0)
+        assert(filters.IsDimmed(button), 'Equipment must dim items that cannot be equipped')
+        location = 'INVTYPE_HEAD'
+        filters.Apply(ContainerFrame1, 0)
+        assert(not filters.IsDimmed(button), 'Equipment must not dim gear')
+        C_Item = savedItem
+        filters.selected = 1
+        filters.Apply(ContainerFrame1, 0)
     ''')
     runtime.execute("""
         cursorX, cursorY = 800, 200

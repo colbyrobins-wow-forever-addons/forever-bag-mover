@@ -52,6 +52,21 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-29: Equipment filter fix
+
+- Reported by the user: the Equipment filter did not work. It accepted
+  `INVTYPE_NON_EQUIP_IGNORE`, the newer name for items that cannot be equipped,
+  so nothing was dimmed. At the user's agreement, bags, quivers, and ammo no
+  longer count as equipment either.
+- Base commit c4be909, uncommitted edits to `ForeverBagMover/Filters.lua`,
+  `tests/check_addon.py`, `README.md`, `CHANGELOG.md`, and this file.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed. The new tests fail without the fix.
+- In game: the user reported on 2026-12-29 that it worked, accepting the fix.
+  Individual checks (spare bags, ammo, both bag styles) were not reported
+  separately.
+- No version change.
+
 ## 2026-12-28: Published 0.10.0
 
 - At the user's request, pushed `main` (CI passed), then the `v0.10.0` tag. The
