@@ -52,6 +52,16 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-29: Release preparation 0.10.2
+
+- At the user's request ("deploy it"), as release authorization; no in-game
+  results were reported. Patch version for a fix.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.10.2.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime Lua files are unchanged from `73744b0`; only
+  the TOC version changed.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed.
+
 ## 2026-12-29: Filters reset when the backpack closes
 
 - Reported by the user: after closing and reopening a bag, every filter stayed on

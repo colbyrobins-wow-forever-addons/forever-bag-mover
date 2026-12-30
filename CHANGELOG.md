@@ -1,4 +1,4 @@
-# Unreleased
+# 0.10.2 - 2026-12-29
 
 - Closing the backpack or combined bag now resets every bag filter to **All
   items**. Before, Food, Drinks, and Potions were lost while the other filters

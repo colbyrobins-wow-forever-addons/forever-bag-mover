@@ -148,6 +148,11 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## Filters reset when the backpack closes (0.10.2)
+
+- Closing the backpack or combined bag resets every bag filter to **All items**.
+  Closing another bag keeps the filter.
+
 ## Equipment filter fix (0.10.1)
 
 - The **Equipment** bag filter now dims everything except gear. Bags, quivers,
