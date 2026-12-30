@@ -91,7 +91,8 @@ After the user accepts in-game results and requests release preparation:
 - Downloaded the GitHub Release ZIP: it holds the five addon files, each
   matching the `v0.10.2` tag apart from line endings. CurseForge moderation
   status and the public page were not checked here.
-- In-game checks of the filter reset are still pending; see its entry below.
+- After publication, the user confirmed on 2026-12-29 that the filter reset was
+  tested in game and worked.
 
 ## 2026-12-29: Release preparation 0.10.2
 
@@ -119,8 +120,9 @@ After the user accepts in-game results and requests release preparation:
   `git diff --check` passed. The new tests fail without the fix.
 - The user asked to deploy on 2026-12-29 without reporting test results. Recorded
   as release authorization, not in-game confirmation.
-- In game: pending. Close and reopen with Food and with Equipment on, in both
-  bag styles; close only another bag; close the backpack with other bags open;
+- In game: after the release, the user reported on 2026-12-29 that it was tested
+  and worked. Individual checks were not reported separately. The checklist was:
+  close and reopen with Food and with Equipment on, in both bag styles; close only another bag; close the backpack with other bags open;
   close in combat; right-click a consumable afterwards. Blizzard keeps the search
   text while another of its search boxes is visible, so also try the bank.
 - No version change.
