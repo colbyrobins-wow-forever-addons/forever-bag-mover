@@ -147,6 +147,11 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## Equipment filter fix (0.10.1)
+
+- The **Equipment** bag filter now dims everything except gear. Bags, quivers,
+  and ammo do not count as equipment.
+
 ## New settings panel, ready-made layouts, and preset tools (0.10.0)
 
 - The `/fbm` panel is a movable window with checkboxes, a Gap slider, and

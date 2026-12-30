@@ -52,6 +52,15 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-29: Release preparation 0.10.1
+
+- At the user's request ("deploy it"). Patch version for a fix.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.10.1.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime Lua files are unchanged from `2174319`,
+  which the user accepted in game; only the TOC version changed.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed.
+
 ## 2026-12-29: Equipment filter fix
 
 - Reported by the user: the Equipment filter did not work. It accepted
