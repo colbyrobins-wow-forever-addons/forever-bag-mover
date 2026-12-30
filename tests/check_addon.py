@@ -523,6 +523,34 @@ def main() -> None:
         C_Item = savedItem
         filters.selected = 1
         filters.Apply(ContainerFrame1, 0)
+
+        -- Closing the backpack clears the filter, like Blizzard's own search.
+        local other = CreateFrame()
+        other.GetBagID = function() return 1 end
+        ContainerFrame2.Items = {other}
+        assert(ContainerFrame1:IsShown() and ContainerFrame2:IsShown())
+        for index = 2, #filters.options do
+            filters.selected = index
+            filters.Apply(ContainerFrame1, 0)
+            filters.Apply(ContainerFrame2, 1)
+            local dims = filters.options[index].category ~= nil
+            assert(filters.IsDimmed(button) == dims and filters.IsDimmed(other) == dims)
+            ContainerFrame2:Hide()
+            assert(filters.selected == index, 'Closing another bag must keep the filter')
+            ContainerFrame2:Show()
+            assert(filters.IsDimmed(other) == dims)
+            ContainerFrame1:Hide()
+            assert(filters.selected == 1, 'Closing the backpack must reset the filter')
+            assert(not filters.IsDimmed(button), 'Closed bags must not keep dimmed items')
+            assert(not filters.IsDimmed(other), 'Bags left open must be cleared too')
+            ContainerFrame1:Show()
+            assert(filters.selected == 1 and not filters.IsDimmed(button))
+        end
+        local funnel = frames[4].filter
+        funnel.scripts.OnEnter(funnel)
+        assert(GameTooltip.text == 'Bag filter: All items')
+        funnel.scripts.OnLeave()
+        ContainerFrame2.Items = nil
     ''')
     runtime.execute("""
         cursorX, cursorY = 800, 200

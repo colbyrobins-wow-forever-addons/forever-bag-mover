@@ -1,3 +1,9 @@
+# Unreleased
+
+- Closing the backpack or combined bag now resets every bag filter to **All
+  items**. Before, Food, Drinks, and Potions were lost while the other filters
+  stayed on, and the filter button could still name a filter that was off.
+
 # 0.10.1 - 2026-12-29
 
 - Fixed the **Equipment** filter, which dimmed nothing. It now dims everything

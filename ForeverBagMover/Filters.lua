@@ -82,6 +82,12 @@ local function ApplyButton(button, bagID)
     SetDimmed(button, not filters.Matches(category, info, classID, equipLoc, quest))
 end
 
+-- Back to All items, clearing every dimmed slot, including ones in closed bags.
+function filters.Reset()
+    filters.selected = 1
+    for _, overlay in pairs(overlays) do overlay:Hide() end
+end
+
 function filters.Apply(frame, bagID)
     if not frame:IsShown() then return end
     if frame.EnumerateValidItems then

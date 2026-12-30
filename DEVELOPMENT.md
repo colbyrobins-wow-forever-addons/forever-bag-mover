@@ -52,6 +52,28 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2026-12-29: Filters reset when the backpack closes
+
+- Reported by the user: after closing and reopening a bag, every filter stayed on
+  except Food. Food, Drinks, and Potions use Blizzard's search box, which
+  `BagSearch_OnHide` clears; the other filters are the addon's own dimming. The
+  user chose to reset all of them over keeping all of them, which would mean
+  writing to the search box on every open.
+- Closing the backpack or combined bag now selects All items and clears all
+  dimming. Closing another bag keeps the filter.
+- Base commit 907912b, uncommitted edits to `ForeverBagMover/Filters.lua`,
+  `ForeverBagMover/ForeverBagMover.lua`, `tests/check_addon.py`, `README.md`,
+  `CHANGELOG.md`, and this file.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed. The new tests fail without the fix.
+- The user asked to deploy on 2026-12-29 without reporting test results. Recorded
+  as release authorization, not in-game confirmation.
+- In game: pending. Close and reopen with Food and with Equipment on, in both
+  bag styles; close only another bag; close the backpack with other bags open;
+  close in combat; right-click a consumable afterwards. Blizzard keeps the search
+  text while another of its search boxes is visible, so also try the bank.
+- No version change.
+
 ## 2026-12-29: Published 0.10.1
 
 - At the user's request, pushed `main` (CI passed), then the `v0.10.1` tag. The

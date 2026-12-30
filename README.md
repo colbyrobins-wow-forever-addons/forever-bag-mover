@@ -43,7 +43,8 @@ Other filters use item metadata: quest flags/class, reagent/trade-goods classes,
 equipment slots (not bags, quivers, or ammo), and poor quality. Reagents
 includes crafting trade goods.
 The selected category also applies when editing the search box manually.
-Filters apply across open inventory bags and dim nonmatching items.
+Filters apply across open inventory bags and dim nonmatching items. Closing the
+backpack or combined bag resets the filter to **All items**.
 The button and dropdown hide during combat along with the padlock.
 
 Normal bag use shows the backpack/combined-bag **filter and padlock** buttons. They sit

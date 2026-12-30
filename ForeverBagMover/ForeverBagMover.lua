@@ -719,7 +719,12 @@ local function Attach(frame)
         toggle:Hide()
         filter:Hide()
         local key = GetBagKey(frame)
-        if key == "bag0" or key == "combined" then SyncKeyringSoon() end
+        if key == "bag0" or key == "combined" then
+            -- Blizzard clears its search box here, which ends Food, Drinks, and
+            -- Potions. End the other filters too, so they all behave the same.
+            ForeverBagMoverFilters.Reset()
+            SyncKeyringSoon()
+        end
         -- Ready-made layouts are offered only for separate bags.
         if key == "combined" and draftPositions then SyncPanel() end
         if key and draftPositions then NextFrame(LayoutChanged) end
