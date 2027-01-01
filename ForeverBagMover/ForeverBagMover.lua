@@ -413,7 +413,9 @@ local function Attach(frame)
     hover:SetColorTexture(1, 0.85, 0.5, 0.35)
     toggle:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        if FreeMove() then
+        if InCombatLockdown() then
+            GameTooltip:SetText("Arrange bags after combat")
+        elseif FreeMove() then
             GameTooltip:SetText(draftPositions and "Save and close arrange panel"
                 or "Arrange bags (presets, layouts, resize)")
         else
@@ -427,7 +429,7 @@ local function Attach(frame)
     end)
     toggle:SetScript("OnClick", function()
         local key = GetBagKey(frame)
-        if key ~= "bag0" and key ~= "combined" then return end
+        if InCombatLockdown() or (key ~= "bag0" and key ~= "combined") then return end
         GameTooltip:Hide()
         if draftPositions then FinishArrange(true) else BeginArrange() end
     end)
@@ -449,7 +451,13 @@ local function Attach(frame)
     end
     filter:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Bag filter: " .. ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected].label)
+        local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
+        GameTooltip:SetText("Bag filter: " .. active.label)
+        if active.category or active.query ~= "" then
+            GameTooltip:AddLine("Right-click to clear this filter.")
+        elseif InCombatLockdown() then
+            GameTooltip:AddLine("Filter menu available after combat.")
+        end
         GameTooltip:Show()
     end)
     filter:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -457,9 +465,27 @@ local function Attach(frame)
         if self.menu then self.menu:Hide() end
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
-    filter:SetScript("OnClick", function(self)
+    filter:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local function ClearFilter()
+        local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
+        local searchBox = frame.SearchBox or BagItemSearchBox
+        -- Only remove the search term we applied, not a player's replacement.
+        if active.query ~= "" and searchBox and searchBox.GetText and searchBox.SetText
+            and searchBox:GetText() == active.query then
+            searchBox:SetText("")
+        end
+        ForeverBagMoverFilters.Reset()
+        if filter.menu then filter.menu:Hide() end
+        GameTooltip:Hide()
+    end
+    filter:SetScript("OnClick", function(self, button)
         local key = GetBagKey(frame)
-        if InCombatLockdown() or (key ~= "bag0" and key ~= "combined") then return end
+        if key ~= "bag0" and key ~= "combined" then return end
+        if button == "RightButton" then
+            ClearFilter()
+            return
+        end
+        if InCombatLockdown() then return end
         GameTooltip:Hide()
         if not self.menu then
             local menu = CreateFrame("Frame", nil, self)
@@ -481,6 +507,10 @@ local function Attach(frame)
                 entry:SetText(option.label)
                 entry:SetScript("OnClick", function()
                     if InCombatLockdown() then return end
+                    if option.category and index == ForeverBagMoverFilters.selected then
+                        ClearFilter()
+                        return
+                    end
                     local searchBox = frame.SearchBox or BagItemSearchBox
                     if not searchBox or not searchBox.SetText then
                         Message("This client does not expose a bag search box.")
@@ -501,6 +531,10 @@ local function Attach(frame)
                 end)
             end
             menu:Hide()
+        end
+        for index, option in ipairs(ForeverBagMoverFilters.options) do
+            local active = option.category and index == ForeverBagMoverFilters.selected
+            self.menu.entries[index]:SetText(active and ("Clear " .. option.label) or option.label)
         end
         if self.menu:IsShown() then self.menu:Hide() else self.menu:Show() end
     end)
@@ -890,8 +924,8 @@ Refresh = function()
             if showSettings then texture:Show() else texture:Hide() end
         end
         handle.toggle.shackle:SetHeight(draftPositions and 3 or 7)
-        if isFirstBag and frame:IsShown() and not InCombatLockdown()
-            and not ForeverBagMoverDB.hideButtons then
+        if InCombatLockdown() and handle.filter.menu then handle.filter.menu:Hide() end
+        if isFirstBag and frame:IsShown() and not ForeverBagMoverDB.hideButtons then
             handle.toggle:SetFrameLevel(frame:GetFrameLevel() + 20)
             handle.toggle:Show()
             local searchBox = frame.SearchBox or BagItemSearchBox

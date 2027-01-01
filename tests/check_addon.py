@@ -218,8 +218,12 @@ def main() -> None:
         ForeverBagMoverCancel.scripts.OnClick()
         assert(ContainerFrame1.point[4] == 900)
         SlashCmdList.FOREVERBAGMOVER('')
+        BagItemSearchBox = CreateFrame()
+        events.scripts.OnEvent(events, 'BAG_UPDATE_DELAYED')
+        handle.filter.scripts.OnClick(handle.filter)
         combat = true
         events.scripts.OnEvent(events, 'PLAYER_REGEN_DISABLED')
+        assert(not menu:IsShown(), 'Combat closes an open dropdown')
         ContainerFrame1:Hide()
         ContainerFrame1:SetPoint('DEFAULT')
         ContainerFrame1:Show()
@@ -233,8 +237,10 @@ def main() -> None:
         ContainerFrame1.protected = false
         assert(not handle:IsShown() and not ForeverBagMoverArrangePanel:IsShown())
         handle.toggle.scripts.OnClick()
-        assert(not handle.toggle:IsShown())
-        assert(not handle.filter:IsShown())
+        assert(handle.toggle:IsShown() and handle.filter:IsShown(), 'Keep both bag icons in combat')
+        handle.filter.scripts.OnClick(handle.filter)
+        assert(not menu:IsShown(), 'No dropdown in combat')
+        BagItemSearchBox = nil
         SlashCmdList.FOREVERBAGMOVER('done')
         combat = false
         events.scripts.OnEvent(events, 'PLAYER_REGEN_ENABLED')
@@ -547,6 +553,43 @@ def main() -> None:
             assert(filters.selected == 1 and not filters.IsDimmed(button))
         end
         local funnel = frames[4].filter
+        BagItemSearchBox = CreateFrame()
+        for index, option in ipairs(filters.options) do
+            if option.category then
+                local entry = funnel.menu.entries[index]
+                entry.scripts.OnClick()
+                assert(filters.selected == index and BagItemSearchBox:GetText() == '')
+                funnel.scripts.OnClick(funnel, 'LeftButton')
+                assert(entry:GetText() == 'Clear ' .. option.label)
+                entry.scripts.OnClick()
+                assert(filters.options[filters.selected].label == 'All items', 'Repeat clears category')
+                entry.scripts.OnClick()
+                combat = true
+                funnel.scripts.OnClick(funnel, 'RightButton')
+                assert(filters.options[filters.selected].label == 'All items', 'Right-click clears category')
+                assert(not filters.IsDimmed(button) and not filters.IsDimmed(other))
+                combat = false
+            elseif option.query ~= '' then
+                local entry = funnel.menu.entries[index]
+                for _, inCombat in ipairs({false, true}) do
+                    entry.scripts.OnClick()
+                    assert(BagItemSearchBox:GetText() == option.query)
+                    combat = inCombat
+                    funnel.scripts.OnClick(funnel, 'RightButton')
+                    assert(BagItemSearchBox:GetText() == '', 'Right-click clears ' .. option.label)
+                    assert(filters.options[filters.selected].label == 'All items')
+                    combat = false
+                end
+                ContainerFrame1.SearchBox = CreateFrame()
+                entry.scripts.OnClick()
+                ContainerFrame1.SearchBox:SetText('my own search')
+                funnel.scripts.OnClick(funnel, 'RightButton')
+                assert(ContainerFrame1.SearchBox:GetText() == 'my own search')
+                assert(filters.options[filters.selected].label == 'All items')
+                ContainerFrame1.SearchBox = nil
+            end
+        end
+        BagItemSearchBox = nil
         funnel.scripts.OnEnter(funnel)
         assert(GameTooltip.text == 'Bag filter: All items')
         funnel.scripts.OnLeave()
@@ -1533,8 +1576,8 @@ def check_glue_and_keyring() -> None:
         combat = true
         for _, callback in ipairs(queued) do callback() end
         assert(not ForeverBagMoverArrangePanel:IsShown(), 'Combat hides the panel')
-        assert(not combinedHandle:IsShown() and not grip:IsShown() and not combinedHandle.toggle:IsShown(),
-            'Combat hides the drag bars, grips, and padlock')
+        assert(not combinedHandle:IsShown() and not grip:IsShown() and combinedHandle.toggle:IsShown(),
+            'Combat hides drag bars and grips but keeps the padlock')
         assert(not reagentHandle.dragging, 'Combat ends a drag')
         combat = false
         events.scripts.OnEvent(events, 'PLAYER_REGEN_ENABLED')
