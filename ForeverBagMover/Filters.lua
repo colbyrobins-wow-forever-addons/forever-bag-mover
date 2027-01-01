@@ -2,7 +2,6 @@ ForeverBagMoverFilters = {}
 local filters = ForeverBagMoverFilters
 filters.options = {
     {label = "Campfire", category = "campfire", query = ""},
-    {label = "All items", query = ""},
     {label = "Food", query = "food"},
     {label = "Drinks", query = "drink"},
     {label = "Potions", query = "potion"},
@@ -11,9 +10,8 @@ filters.options = {
     {label = "Equipment", category = "equipment", query = ""},
     {label = "Junk", category = "junk", query = ""},
 }
--- All items: the filter in use until another is picked.
-filters.default = 2
-filters.selected = filters.default
+-- Index of the picked option, or nil when no filter is in use.
+filters.selected = nil
 -- Category dimming uses an overlay texture we own. Calling Blizzard's
 -- SetMatchesSearch (or hooking it) from addon code taints the item button's
 -- search/context fields, and the secure right-click path then blocks
@@ -83,7 +81,8 @@ function filters.Matches(category, info, classID, equipLoc, quest)
 end
 
 local function ApplyButton(button, bagID)
-    local category = filters.options[filters.selected].category
+    local option = filters.options[filters.selected]
+    local category = option and option.category
     if not category or not C_Container then
         SetDimmed(button, false)
         return
@@ -105,9 +104,9 @@ local function ApplyButton(button, bagID)
     SetDimmed(button, not filters.Matches(category, info, classID, equipLoc, quest))
 end
 
--- Back to All items, clearing every dimmed slot, including ones in closed bags.
+-- Remove the filter, clearing every dimmed slot, including ones in closed bags.
 function filters.Reset()
-    filters.selected = filters.default
+    filters.selected = nil
     for _, overlay in pairs(overlays) do overlay:Hide() end
 end
 

@@ -449,13 +449,19 @@ local function Attach(frame)
         texture:SetPoint("CENTER", filter, "CENTER", part[3], part[4])
         texture:SetColorTexture(1, 0.82, 0.3, 1)
     end
+    -- The filter in effect. A text filter ends once its search term is replaced.
+    local function ActiveFilter()
+        local option = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
+        if not option or option.category then return option end
+        local searchBox = frame.SearchBox or BagItemSearchBox
+        if searchBox and searchBox.GetText and searchBox:GetText() == option.query then return option end
+    end
     filter:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
-        GameTooltip:SetText("Bag filter: " .. active.label)
-        if active.category or active.query ~= "" then
-            GameTooltip:AddLine("Right-click to clear this filter.")
-        elseif InCombatLockdown() then
+        local active = ActiveFilter()
+        GameTooltip:SetText("Bag filter: " .. (active and active.label or "None"))
+        GameTooltip:AddLine("Right-click to reset the filter.")
+        if InCombatLockdown() then
             GameTooltip:AddLine("Filter menu available after combat.")
         end
         GameTooltip:Show()
@@ -467,11 +473,10 @@ local function Attach(frame)
     end)
     filter:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local function ClearFilter()
-        local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
+        local active = ActiveFilter()
         local searchBox = frame.SearchBox or BagItemSearchBox
         -- Only remove the search term we applied, not a player's replacement.
-        if active.query ~= "" and searchBox and searchBox.GetText and searchBox.SetText
-            and searchBox:GetText() == active.query then
+        if active and not active.category and searchBox.SetText then
             searchBox:SetText("")
         end
         ForeverBagMoverFilters.Reset()
@@ -507,7 +512,7 @@ local function Attach(frame)
                 entry:SetText(option.label)
                 entry:SetScript("OnClick", function()
                     if InCombatLockdown() then return end
-                    if option.category and index == ForeverBagMoverFilters.selected then
+                    if option == ActiveFilter() then
                         ClearFilter()
                         return
                     end
@@ -532,9 +537,9 @@ local function Attach(frame)
             end
             menu:Hide()
         end
+        local active = ActiveFilter()
         for index, option in ipairs(ForeverBagMoverFilters.options) do
-            local active = option.category and index == ForeverBagMoverFilters.selected
-            self.menu.entries[index]:SetText(active and ("Clear " .. option.label) or option.label)
+            self.menu.entries[index]:SetText(option == active and ("Clear " .. option.label) or option.label)
         end
         if self.menu:IsShown() then self.menu:Hide() else self.menu:Show() end
     end)

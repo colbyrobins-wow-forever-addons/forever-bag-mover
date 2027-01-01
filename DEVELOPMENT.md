@@ -62,8 +62,8 @@ After the user accepts in-game results and requests release preparation:
 ## 2027-01-01: Campfire bag filter
 
 - Requested by the user: a filter for campfires and campfire buff items, at the
-  top of the list. **Campfire** is the first entry, above All items, which stays
-  the default. It matches campfire kits and every camp object by item ID.
+  top of the list. **Campfire** is the first entry, and no filter is the
+  default. It matches campfire kits and every camp object by item ID.
   Materials and Blueprints are left out.
 - The 39 IDs match efficient.games (build 1.60.1.71619). foreverdb.net lists the
   same ones except the second Faction Banner (279972). New camp items in later
@@ -76,7 +76,10 @@ After the user accepts in-game results and requests release preparation:
   `git diff --check` passed.
 - In game: pending. Pick Campfire with a kit and a camp object in the bags, in
   both bag styles; check that the longer menu fits; close and reopen the backpack
-  (back to All items); right-click a kit with the filter on.
+  (filter reset); right-click a kit with the filter on.
+- After the first playtest the user asked for a reset hint on the filter button
+  and for All items to go. The tooltip always shows the hint, and an unset
+  `filters.selected` now means no filter.
 - No version change.
 
 ## 2026-12-29: Published 0.10.2

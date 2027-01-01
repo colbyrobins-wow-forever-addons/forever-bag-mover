@@ -165,10 +165,10 @@ def main() -> None:
         assert(handle.filter.point[3] == 'LEFT' and handle.filter.point[4] == -4)
         handle.filter.scripts.OnClick(handle.filter)
         local menu = handle.filter.menu
-        assert(menu:IsShown() and #menu.entries == 9)
+        assert(menu:IsShown() and #menu.entries == 8)
         assert(ForeverBagMoverFilters.options[1].label == 'Campfire', 'Campfire tops the list')
-        assert(ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected].label == 'All items')
-        for index = 2, 5 do
+        assert(ForeverBagMoverFilters.selected == nil, 'No filter until one is picked')
+        for index = 2, 4 do
             menu.entries[index].scripts.OnClick()
             assert(BagItemSearchBox:GetText() == ForeverBagMoverFilters.options[index].query)
             assert(not menu:IsShown())
@@ -176,13 +176,13 @@ def main() -> None:
         ContainerFrame1.SearchBox = CreateFrame()
         events.scripts.OnEvent(events, 'BAG_UPDATE_DELAYED')
         assert(handle.filter.point[2] == ContainerFrame1.SearchBox)
-        menu.entries[3].scripts.OnClick()
+        menu.entries[2].scripts.OnClick()
         assert(ContainerFrame1.SearchBox:GetText() == 'food')
         ContainerFrame1.SearchBox = nil
-        menu.entries[2].scripts.OnClick()
+        handle.filter.scripts.OnClick(handle.filter, 'RightButton')
         BagItemSearchBox = nil
-        menu.entries[3].scripts.OnClick() -- Missing search UI must fail gracefully.
-        assert(ForeverBagMoverFilters.selected == 2)
+        menu.entries[2].scripts.OnClick() -- Missing search UI must fail gracefully.
+        assert(ForeverBagMoverFilters.selected == nil)
         ContainerFrame1:Hide()
         assert(not handle.toggle:IsShown())
         assert(not handle.filter:IsShown())
@@ -515,9 +515,9 @@ def main() -> None:
         button.SetMatchesSearch = function() error('Calling Blizzard SetMatchesSearch taints item use') end
         ContainerFrame1.Items = {button}
         C_Container = {GetContainerItemInfo = function() return info end}
-        filters.selected = filters.default
+        filters.selected = nil
         filters.Apply(ContainerFrame1, 0)
-        assert(not filters.IsDimmed(button), 'All items must not dim or touch buttons')
+        assert(not filters.IsDimmed(button), 'No filter must not dim or touch buttons')
         filters.selected = 1
         filters.Apply(ContainerFrame1, 0)
         assert(filters.IsDimmed(button), 'Campfire must dim other items')
@@ -525,26 +525,26 @@ def main() -> None:
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'Campfire must not dim a campfire kit')
         info.itemID = 1
-        filters.selected = 9
+        filters.selected = 8
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'Junk must stay undimmed')
         info.quality = 1
         filters.Apply(ContainerFrame1, 0)
         assert(filters.IsDimmed(button), 'Non-junk must be dimmed')
-        filters.selected = filters.default
+        filters.selected = nil
         filters.Apply(ContainerFrame1, 0)
-        assert(not filters.IsDimmed(button), 'All items must clear dimming')
+        assert(not filters.IsDimmed(button), 'Removing the filter must clear dimming')
         local savedItem = C_Item
         local location = 'INVTYPE_NON_EQUIP_IGNORE'
         C_Item = {GetItemInfoInstant = function(id) return id, '', '', location, 1, 0, 0 end}
-        filters.selected = 8
+        filters.selected = 7
         filters.Apply(ContainerFrame1, 0)
         assert(filters.IsDimmed(button), 'Equipment must dim items that cannot be equipped')
         location = 'INVTYPE_HEAD'
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'Equipment must not dim gear')
         C_Item = savedItem
-        filters.selected = filters.default
+        filters.selected = nil
         filters.Apply(ContainerFrame1, 0)
 
         -- Closing the backpack clears the filter, like Blizzard's own search.
@@ -563,11 +563,11 @@ def main() -> None:
             ContainerFrame2:Show()
             assert(filters.IsDimmed(other) == dims)
             ContainerFrame1:Hide()
-            assert(filters.options[filters.selected].label == 'All items', 'Closing the backpack must reset the filter')
+            assert(filters.selected == nil, 'Closing the backpack must reset the filter')
             assert(not filters.IsDimmed(button), 'Closed bags must not keep dimmed items')
             assert(not filters.IsDimmed(other), 'Bags left open must be cleared too')
             ContainerFrame1:Show()
-            assert(filters.selected == filters.default and not filters.IsDimmed(button))
+            assert(filters.selected == nil and not filters.IsDimmed(button))
         end
         local funnel = frames[4].filter
         BagItemSearchBox = CreateFrame()
@@ -579,22 +579,37 @@ def main() -> None:
                 funnel.scripts.OnClick(funnel, 'LeftButton')
                 assert(entry:GetText() == 'Clear ' .. option.label)
                 entry.scripts.OnClick()
-                assert(filters.options[filters.selected].label == 'All items', 'Repeat clears category')
+                assert(filters.selected == nil, 'Repeat clears category')
                 entry.scripts.OnClick()
                 combat = true
                 funnel.scripts.OnClick(funnel, 'RightButton')
-                assert(filters.options[filters.selected].label == 'All items', 'Right-click clears category')
+                assert(filters.selected == nil, 'Right-click clears category')
                 assert(not filters.IsDimmed(button) and not filters.IsDimmed(other))
                 combat = false
             elseif option.query ~= '' then
                 local entry = funnel.menu.entries[index]
+                entry.scripts.OnClick()
+                funnel.scripts.OnClick(funnel, 'LeftButton')
+                assert(entry:GetText() == 'Clear ' .. option.label)
+                entry.scripts.OnClick()
+                assert(filters.selected == nil and BagItemSearchBox:GetText() == '', 'Repeat clears text filter')
+                -- Emptying the search box by hand ends the filter, so the entry applies it again.
+                entry.scripts.OnClick()
+                BagItemSearchBox:SetText('')
+                funnel.scripts.OnEnter(funnel)
+                assert(GameTooltip.text == 'Bag filter: None')
+                funnel.scripts.OnClick(funnel, 'LeftButton')
+                assert(entry:GetText() == option.label)
+                entry.scripts.OnClick()
+                assert(BagItemSearchBox:GetText() == option.query)
+                funnel.scripts.OnClick(funnel, 'RightButton')
                 for _, inCombat in ipairs({false, true}) do
                     entry.scripts.OnClick()
                     assert(BagItemSearchBox:GetText() == option.query)
                     combat = inCombat
                     funnel.scripts.OnClick(funnel, 'RightButton')
                     assert(BagItemSearchBox:GetText() == '', 'Right-click clears ' .. option.label)
-                    assert(filters.options[filters.selected].label == 'All items')
+                    assert(filters.selected == nil)
                     combat = false
                 end
                 ContainerFrame1.SearchBox = CreateFrame()
@@ -602,14 +617,25 @@ def main() -> None:
                 ContainerFrame1.SearchBox:SetText('my own search')
                 funnel.scripts.OnClick(funnel, 'RightButton')
                 assert(ContainerFrame1.SearchBox:GetText() == 'my own search')
-                assert(filters.options[filters.selected].label == 'All items')
+                assert(filters.selected == nil)
                 ContainerFrame1.SearchBox = nil
             end
         end
         BagItemSearchBox = nil
+        local lines = {}
+        local addLine = GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
         funnel.scripts.OnEnter(funnel)
-        assert(GameTooltip.text == 'Bag filter: All items')
+        assert(GameTooltip.text == 'Bag filter: None')
+        assert(lines[1] == 'Right-click to reset the filter.' and #lines == 1)
+        filters.selected, combat, lines = 1, true, {}
+        funnel.scripts.OnEnter(funnel)
+        assert(GameTooltip.text == 'Bag filter: Campfire')
+        assert(lines[1] == 'Right-click to reset the filter.' and #lines == 2, 'Combat adds the menu note')
+        filters.selected, combat = nil, false
+        GameTooltip.AddLine = addLine
         funnel.scripts.OnLeave()
+        for _, option in ipairs(filters.options) do assert(option.label ~= 'All items') end
         ContainerFrame2.Items = nil
     ''')
     runtime.execute("""

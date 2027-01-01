@@ -40,20 +40,20 @@ Campfire, Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
 **Campfire** keeps campfire kits and every camp object you place beside a
 campfire, such as the Mana Well or Fish Bowl. Crafting materials and Blueprints
 are not included.
-**All items** clears the filter and search. Food, Drinks, and Potions use the
+Right-click the funnel to reset the filter. Food, Drinks, and Potions use the
 client's built-in search terms; matching depends on the client's search behavior.
 Other filters use item metadata: quest flags/class, reagent/trade-goods classes,
 equipment slots (not bags, quivers, or ammo), and poor quality. Reagents
 includes crafting trade goods.
 The selected category also applies when editing the search box manually.
 Filters apply across open inventory bags and dim nonmatching items. Closing the
-backpack or combined bag resets the filter to **All items**.
+backpack or combined bag also resets the filter.
 The filter and settings icons stay visible in combat, but the menu and layout
-editing are unavailable until combat ends. Right-click the funnel to return to
-**All items**, even in combat. This clears category dimming and the search term
+editing are unavailable until combat ends. Right-clicking the funnel works
+even in combat. It clears category dimming and the search term
 set by Food, Drinks, or Potions, but keeps a different search you typed. Outside
 combat you can also reopen the menu and choose **Clear** beside the active
-category.
+filter.
 
 Normal bag use shows the backpack/combined-bag **filter and padlock** buttons. They sit
 inside the header so it does not overlap the bag stacked above. The drag area
@@ -69,7 +69,7 @@ or `/fbm buttons show` to restore them. This preference saves per character
 and persists after reload. `/fbm` still opens Arrange mode while buttons are
 hidden; use Done/Cancel in the panel or the slash commands to finish.
 Change button visibility outside combat. Hiding buttons leaves the current
-filter and search unchanged; select All items before hiding if needed.
+filter and search unchanged; reset the filter before hiding if needed.
 The `/fbm` panel also has a **Show bag buttons** checkbox for the same
 setting. It saves immediately, including when you close the panel with Cancel.
 

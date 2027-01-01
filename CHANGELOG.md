@@ -3,6 +3,11 @@
 - New **Campfire** bag filter, at the top of the filter list. It highlights
   campfire kits and the camp objects you place beside a campfire for buffs,
   crafting, and services.
+- Right-click the filter button to reset any filter, even in combat. The
+  button's tooltip says so, and picking the active filter again also clears it.
+- Removed **All items** from the filter list, since resetting replaces it.
+- The filter and settings buttons now stay visible in combat. The filter list
+  and layout changes still wait until combat ends.
 
 # 0.10.2 - 2026-12-29
 
