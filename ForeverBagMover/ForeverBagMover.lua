@@ -453,7 +453,7 @@ local function Attach(frame)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
         GameTooltip:SetText("Bag filter: " .. active.label)
-        if active.category then
+        if active.category or active.query ~= "" then
             GameTooltip:AddLine("Right-click to clear this filter.")
         elseif InCombatLockdown() then
             GameTooltip:AddLine("Filter menu available after combat.")
@@ -466,7 +466,14 @@ local function Attach(frame)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
     filter:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    local function ClearCategory()
+    local function ClearFilter()
+        local active = ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected]
+        local searchBox = frame.SearchBox or BagItemSearchBox
+        -- Only remove the search term we applied, not a player's replacement.
+        if active.query ~= "" and searchBox and searchBox.GetText and searchBox.SetText
+            and searchBox:GetText() == active.query then
+            searchBox:SetText("")
+        end
         ForeverBagMoverFilters.Reset()
         if filter.menu then filter.menu:Hide() end
         GameTooltip:Hide()
@@ -475,10 +482,7 @@ local function Attach(frame)
         local key = GetBagKey(frame)
         if key ~= "bag0" and key ~= "combined" then return end
         if button == "RightButton" then
-            -- Only hide our overlays. Leave Blizzard's search and layout alone.
-            if ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected].category then
-                ClearCategory()
-            end
+            ClearFilter()
             return
         end
         if InCombatLockdown() then return end
@@ -504,7 +508,7 @@ local function Attach(frame)
                 entry:SetScript("OnClick", function()
                     if InCombatLockdown() then return end
                     if option.category and index == ForeverBagMoverFilters.selected then
-                        ClearCategory()
+                        ClearFilter()
                         return
                     end
                     local searchBox = frame.SearchBox or BagItemSearchBox

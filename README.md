@@ -46,8 +46,9 @@ The selected category also applies when editing the search box manually.
 Filters apply across open inventory bags and dim nonmatching items. Closing the
 backpack or combined bag resets the filter to **All items**.
 The filter and settings icons stay visible in combat, but the menu and layout
-editing are unavailable until combat ends. Right-click the funnel to clear an
-active category, even in combat, without changing typed search text. Outside
+editing are unavailable until combat ends. Right-click the funnel to return to
+**All items**, even in combat. This clears category dimming and the search term
+set by Food, Drinks, or Potions, but keeps a different search you typed. Outside
 combat you can also reopen the menu and choose **Clear** beside the active
 category.
 

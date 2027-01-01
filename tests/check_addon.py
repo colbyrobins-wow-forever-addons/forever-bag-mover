@@ -569,6 +569,24 @@ def main() -> None:
                 assert(filters.options[filters.selected].label == 'All items', 'Right-click clears category')
                 assert(not filters.IsDimmed(button) and not filters.IsDimmed(other))
                 combat = false
+            elseif option.query ~= '' then
+                local entry = funnel.menu.entries[index]
+                for _, inCombat in ipairs({false, true}) do
+                    entry.scripts.OnClick()
+                    assert(BagItemSearchBox:GetText() == option.query)
+                    combat = inCombat
+                    funnel.scripts.OnClick(funnel, 'RightButton')
+                    assert(BagItemSearchBox:GetText() == '', 'Right-click clears ' .. option.label)
+                    assert(filters.options[filters.selected].label == 'All items')
+                    combat = false
+                end
+                ContainerFrame1.SearchBox = CreateFrame()
+                entry.scripts.OnClick()
+                ContainerFrame1.SearchBox:SetText('my own search')
+                funnel.scripts.OnClick(funnel, 'RightButton')
+                assert(ContainerFrame1.SearchBox:GetText() == 'my own search')
+                assert(filters.options[filters.selected].label == 'All items')
+                ContainerFrame1.SearchBox = nil
             end
         end
         BagItemSearchBox = nil
