@@ -201,6 +201,14 @@ def main() -> None:
         assert(not GameTooltip:IsShown())
         assert(handle.toggle.shackle.height == 3)
         assert(handle:IsShown() and ForeverBagMoverArrangePanel:IsShown())
+        -- A failed frame operation must not disable subsequent drag or preset updates.
+        do
+            local original = ContainerFrame1.SetScale
+            ContainerFrame1.SetScale = function() error('interrupted scale') end
+            local ok, err = pcall(events.scripts.OnEvent, events, 'BAG_UPDATE_DELAYED')
+            ContainerFrame1.SetScale = original
+            assert(not ok and tostring(err):find('interrupted scale'), 'Surface the original error')
+        end
         Drag(handle, 900, 700)
         assert(ContainerFrame1.point[4] == 900)
         assert(ForeverBagMoverDB.positions.bag0.x == 600, 'Draft must not save early')
@@ -452,6 +460,14 @@ def main() -> None:
         ForeverBagMoverCancel.scripts.OnClick()
         SlashCmdList.FOREVERBAGMOVER('')
         assert(ForeverBagMoverPresetSelect.text == 'Choose a preset', 'The bags do not match the preset')
+        do
+            local events = frames[3]
+            local original = ContainerFrame1.SetPoint
+            ContainerFrame1.SetPoint = function() error('interrupted placement') end
+            local ok, err = pcall(events.scripts.OnEvent, events, 'BAG_UPDATE_DELAYED')
+            ContainerFrame1.SetPoint = original
+            assert(not ok and tostring(err):find('interrupted placement'), 'Surface the placement error')
+        end
         ForeverBagMoverPresetSelect.scripts.OnClick(ForeverBagMoverPresetSelect, 'LeftButton')
         ForeverBagMoverLoadPreset.scripts.OnClick()
         assert(ForeverBagMoverPresetSelect.text == 'Questing')

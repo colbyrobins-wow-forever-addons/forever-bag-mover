@@ -233,6 +233,22 @@ local function IsFollowing(key)
         and HasPosition(Positions().combined) and CombinedRect() ~= nil
 end
 
+-- A frame or hook can throw during layout. Always release the recursion guard
+-- before propagating the error so later drags and presets can still apply.
+local function GuardedApply(fn, ...)
+    applying = true
+    local ok, err = pcall(fn, ...)
+    applying = false
+    if not ok then error(err, 0) end
+end
+
+local function PlaceFrame(frame, position)
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local x, y = Clamp(position.x, position.y, frame:GetWidth() * scale, frame:GetHeight() * scale)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+end
+
 local function ApplyPosition(frame)
     if applying or not ready then return end
     -- Blizzard can relayout bags when opened in combat. Restore ordinary bag
@@ -240,20 +256,13 @@ local function ApplyPosition(frame)
     if InCombatLockdown() and (not frame.IsProtected or frame:IsProtected()) then return end
     local key = GetBagKey(frame)
     if key and frame:IsShown() and not InCombatLockdown() then
-        applying = true
-        frame:SetScale(BagScale(key) / 100)
-        applying = false
+        GuardedApply(frame.SetScale, frame, BagScale(key) / 100)
     end
     local position = key and frame:IsShown() and Resolve(key, frame)
     if not position then
         return
     end
-    applying = true
-    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local x, y = Clamp(position.x, position.y, frame:GetWidth() * scale, frame:GetHeight() * scale)
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-    applying = false
+    GuardedApply(PlaceFrame, frame, position)
     -- Whatever moved the combined bag, bring the bags attached to it along.
     -- The key ring also makes way for the reagent bag.
     if key == "combined" or (BesideByDefault(key) and key ~= COMBINED_KEYRING) then
