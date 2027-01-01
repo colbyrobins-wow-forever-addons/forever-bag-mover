@@ -45,7 +45,11 @@ includes crafting trade goods.
 The selected category also applies when editing the search box manually.
 Filters apply across open inventory bags and dim nonmatching items. Closing the
 backpack or combined bag resets the filter to **All items**.
-The button and dropdown hide during combat along with the padlock.
+The filter and settings icons stay visible in combat, but the menu and layout
+editing are unavailable until combat ends. Right-click the funnel to clear an
+active category, even in combat, without changing typed search text. Outside
+combat you can also reopen the menu and choose **Clear** beside the active
+category.
 
 Normal bag use shows the backpack/combined-bag **filter and padlock** buttons. They sit
 inside the header so it does not overlap the bag stacked above. The drag area
