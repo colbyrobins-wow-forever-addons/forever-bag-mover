@@ -8,6 +8,8 @@
 - Removed **All items** from the filter list, since resetting replaces it.
 - The filter and settings buttons now stay visible in combat. The filter list
   and layout changes still wait until combat ends.
+- Fixed bags no longer moving, and presets no longer applying, for the rest of
+  the session after an error while a bag was being placed or resized.
 
 # 0.10.2 - 2026-12-29
 
