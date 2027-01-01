@@ -1,3 +1,9 @@
+# Unreleased
+
+- New **Campfire** bag filter, at the top of the filter list. It highlights
+  campfire kits and the camp objects you place beside a campfire for buffs,
+  crafting, and services.
+
 # 0.10.2 - 2026-12-29
 
 - Closing the backpack or combined bag now resets every bag filter to **All

@@ -165,8 +165,10 @@ def main() -> None:
         assert(handle.filter.point[3] == 'LEFT' and handle.filter.point[4] == -4)
         handle.filter.scripts.OnClick(handle.filter)
         local menu = handle.filter.menu
-        assert(menu:IsShown() and #menu.entries == 8)
-        for index = 1, 4 do
+        assert(menu:IsShown() and #menu.entries == 9)
+        assert(ForeverBagMoverFilters.options[1].label == 'Campfire', 'Campfire tops the list')
+        assert(ForeverBagMoverFilters.options[ForeverBagMoverFilters.selected].label == 'All items')
+        for index = 2, 5 do
             menu.entries[index].scripts.OnClick()
             assert(BagItemSearchBox:GetText() == ForeverBagMoverFilters.options[index].query)
             assert(not menu:IsShown())
@@ -174,13 +176,13 @@ def main() -> None:
         ContainerFrame1.SearchBox = CreateFrame()
         events.scripts.OnEvent(events, 'BAG_UPDATE_DELAYED')
         assert(handle.filter.point[2] == ContainerFrame1.SearchBox)
-        menu.entries[2].scripts.OnClick()
+        menu.entries[3].scripts.OnClick()
         assert(ContainerFrame1.SearchBox:GetText() == 'food')
         ContainerFrame1.SearchBox = nil
-        menu.entries[1].scripts.OnClick()
+        menu.entries[2].scripts.OnClick()
         BagItemSearchBox = nil
-        menu.entries[2].scripts.OnClick() -- Missing search UI must fail gracefully.
-        assert(ForeverBagMoverFilters.selected == 1)
+        menu.entries[3].scripts.OnClick() -- Missing search UI must fail gracefully.
+        assert(ForeverBagMoverFilters.selected == 2)
         ContainerFrame1:Hide()
         assert(not handle.toggle:IsShown())
         assert(not handle.filter:IsShown())
@@ -500,34 +502,49 @@ def main() -> None:
             assert(not filters.Matches('equipment', info, 0, location), location .. ' is not equipment')
         end
         assert(not filters.Matches('junk', nil))
+        -- A campfire kit, a buff object, both Faction Banners, and a station.
+        for _, id in ipairs({279981, 279956, 279972, 279973, 279959}) do
+            assert(filters.Matches('campfire', {itemID = id, quality = 1}, 0), id .. ' belongs to a campfire')
+        end
+        for _, id in ipairs({4470, 273085, 279980}) do -- Simple Wood, a Blueprint, an ID between two camp items
+            assert(not filters.Matches('campfire', {itemID = id, quality = 1}, 0), id .. ' does not')
+        end
+        assert(not filters.Matches('campfire', nil))
         local button = CreateFrame()
         button.GetBagID = function() return 0 end
         button.SetMatchesSearch = function() error('Calling Blizzard SetMatchesSearch taints item use') end
         ContainerFrame1.Items = {button}
         C_Container = {GetContainerItemInfo = function() return info end}
-        filters.selected = 1
+        filters.selected = filters.default
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'All items must not dim or touch buttons')
-        filters.selected = 8
+        filters.selected = 1
+        filters.Apply(ContainerFrame1, 0)
+        assert(filters.IsDimmed(button), 'Campfire must dim other items')
+        info.itemID = 279981
+        filters.Apply(ContainerFrame1, 0)
+        assert(not filters.IsDimmed(button), 'Campfire must not dim a campfire kit')
+        info.itemID = 1
+        filters.selected = 9
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'Junk must stay undimmed')
         info.quality = 1
         filters.Apply(ContainerFrame1, 0)
         assert(filters.IsDimmed(button), 'Non-junk must be dimmed')
-        filters.selected = 1
+        filters.selected = filters.default
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'All items must clear dimming')
         local savedItem = C_Item
         local location = 'INVTYPE_NON_EQUIP_IGNORE'
         C_Item = {GetItemInfoInstant = function(id) return id, '', '', location, 1, 0, 0 end}
-        filters.selected = 7
+        filters.selected = 8
         filters.Apply(ContainerFrame1, 0)
         assert(filters.IsDimmed(button), 'Equipment must dim items that cannot be equipped')
         location = 'INVTYPE_HEAD'
         filters.Apply(ContainerFrame1, 0)
         assert(not filters.IsDimmed(button), 'Equipment must not dim gear')
         C_Item = savedItem
-        filters.selected = 1
+        filters.selected = filters.default
         filters.Apply(ContainerFrame1, 0)
 
         -- Closing the backpack clears the filter, like Blizzard's own search.
@@ -535,7 +552,7 @@ def main() -> None:
         other.GetBagID = function() return 1 end
         ContainerFrame2.Items = {other}
         assert(ContainerFrame1:IsShown() and ContainerFrame2:IsShown())
-        for index = 2, #filters.options do
+        for index = 1, #filters.options do
             filters.selected = index
             filters.Apply(ContainerFrame1, 0)
             filters.Apply(ContainerFrame2, 1)
@@ -546,11 +563,11 @@ def main() -> None:
             ContainerFrame2:Show()
             assert(filters.IsDimmed(other) == dims)
             ContainerFrame1:Hide()
-            assert(filters.selected == 1, 'Closing the backpack must reset the filter')
+            assert(filters.options[filters.selected].label == 'All items', 'Closing the backpack must reset the filter')
             assert(not filters.IsDimmed(button), 'Closed bags must not keep dimmed items')
             assert(not filters.IsDimmed(other), 'Bags left open must be cleared too')
             ContainerFrame1:Show()
-            assert(filters.selected == 1 and not filters.IsDimmed(button))
+            assert(filters.selected == filters.default and not filters.IsDimmed(button))
         end
         local funnel = frames[4].filter
         BagItemSearchBox = CreateFrame()

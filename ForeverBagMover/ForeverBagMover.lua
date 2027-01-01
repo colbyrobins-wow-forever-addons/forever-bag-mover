@@ -490,7 +490,7 @@ local function Attach(frame)
         if not self.menu then
             local menu = CreateFrame("Frame", nil, self)
             self.menu = menu
-            menu:SetSize(150, 200)
+            menu:SetSize(150, 8 + #ForeverBagMoverFilters.options * 24)
             menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
             menu:SetFrameStrata("DIALOG")
             menu:SetFrameLevel(self:GetFrameLevel() + 30)

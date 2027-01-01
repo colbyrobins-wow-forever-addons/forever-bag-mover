@@ -36,7 +36,10 @@ discard layout changes. Everything under **Settings** saves immediately, so
 Cancel does not undo it.
 
 Click the **funnel icon** to the left of the backpack/combined-bag search box to choose
-Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
+Campfire, Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
+**Campfire** keeps campfire kits and every camp object you place beside a
+campfire, such as the Mana Well or Fish Bowl. Crafting materials and Blueprints
+are not included.
 **All items** clears the filter and search. Food, Drinks, and Potions use the
 client's built-in search terms; matching depends on the client's search behavior.
 Other filters use item metadata: quest flags/class, reagent/trade-goods classes,
