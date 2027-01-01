@@ -1,7 +1,7 @@
 # Development and release workflow
 
-Develop, check locally, test in game, obtain acceptance, then commit. Release
-versioning and publication are separate requested steps, as in PallySealCooldowns.
+Use an isolated branch and draft PR for development. In-game acceptance gates
+readiness, not the first commit. Versioning and publication are separate requests.
 
 ## Development cycle
 
@@ -9,8 +9,12 @@ versioning and publication are separate requested steps, as in PallySealCooldown
 2. From the repository root, run `python tests/check_addon.py` with Lupa
    available, then `git diff --check`. The harness uses `lupa.lua51` and prepends
    `.test-deps` to its import path. Local dependencies are never distributed.
-3. Keep feature changes uncommitted while iterating through in-game testing.
-   Record `git rev-parse --short HEAD` and `git status --short` with each test.
+3. After passing local checks, commit only the intended source, tests, docs and
+   assets on the isolated branch described in AGENTS.md. Push that branch and open
+   a draft PR with the issue, evidence, risks and client checklist. Resolve initial
+   independent review findings on the same branch. Record `git rev-parse HEAD`
+   and `git status --short` with each test. Test the clean PR head, not a different
+   checkout that an existing game junction may still target.
 4. Deploy for testing when requested, backing up the existing addon first and
    verifying copied files against the source. The previously verified target is
    `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\ForeverBagMover`.
@@ -20,8 +24,11 @@ versioning and publication are separate requested steps, as in PallySealCooldown
 5. Test in Forever 1.60.1 (record the actual build). Reload after Lua edits;
    restart after adding files or changing the TOC. Check the README's in-game
    scenarios plus scenarios specific to the change. Fix problems and repeat.
-6. After user acceptance, commit the source, tests, documentation, and required
-   assets together. Keep the release version unchanged until release preparation.
+6. Record explicit owner acceptance for the tested SHA. Verify it remains the
+   PR head, CI passes and findings are resolved before marking ready. Require
+   independent approval of that head, then leave merge to the owner. Any new
+   commit resets acceptance and review: return to draft and repeat the checks.
+   Keep the release version unchanged until release preparation.
 
 `scripts/check.ps1` (needs Docker Desktop) runs `scripts/check.sh` in the same
 Ubuntu image and packages as CI: luacheck, `tests/check_addon.py`, and the TOC
