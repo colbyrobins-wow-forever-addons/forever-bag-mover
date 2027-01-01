@@ -59,6 +59,29 @@ After the user accepts in-game results and requests release preparation:
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
 
+## 2027-01-01: Campfire bag filter
+
+- Requested by the user: a filter for campfires and campfire buff items, at the
+  top of the list. **Campfire** is the first entry, and no filter is the
+  default. It matches campfire kits and every camp object by item ID.
+  Materials and Blueprints are left out.
+- The 39 IDs match efficient.games (build 1.60.1.71619). foreverdb.net lists the
+  same ones except the second Faction Banner (279972). New camp items in later
+  builds must be added by hand.
+- Ported from local work on 89b3907 to a feature branch based on 6a301df.
+  Changes cover `ForeverBagMover/Filters.lua`,
+  `ForeverBagMover/ForeverBagMover.lua`, `tests/check_addon.py`, `README.md`,
+  `CHANGELOG.md`, and this file.
+- Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
+  `git diff --check` passed.
+- In game: pending. Pick Campfire with a kit and a camp object in the bags, in
+  both bag styles; check that the longer menu fits; close and reopen the backpack
+  (filter reset); right-click a kit with the filter on.
+- After the first playtest the user asked for a reset hint on the filter button
+  and for All items to go. The tooltip always shows the hint, and an unset
+  `filters.selected` now means no filter.
+- No version change.
+
 ## 2026-12-29: Published 0.10.2
 
 - At the user's request, pushed `main` (CI passed), then the `v0.10.2` tag. The
