@@ -19,6 +19,8 @@ local FinishArrange
 local designChoice
 -- The bag whose size the panel shows, or nil for all bags.
 local sizeKey
+-- Unscaled sizes of bags seen open, to place closed ones when resizing them.
+local knownSizes = {}
 -- Shows the current settings in the panel; does nothing until it is created.
 local SyncPanel = function() end
 -- Shows only the bag size, which changes many times during a corner drag.
@@ -318,6 +320,7 @@ local function VisibleBags()
             if HasPosition(position) or (right and top) then
                 local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
                 local width, height = ScaledSize(frame)
+                knownSizes[key] = {w = frame:GetWidth(), h = frame:GetHeight()}
                 local x, y
                 if HasPosition(position) then x, y = Clamp(position.x, position.y, width, height)
                 else x, y = right * scale, top * scale end
@@ -732,6 +735,7 @@ local function Attach(frame)
         UpdateGlue(draftPositions, VisibleBags())
         DraftScales()
         sizeKey = not moveGroup and key or nil
+        SyncSize(true)
         SyncPanel()
         local ratio = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local x, y = GetCursorPosition()
@@ -1029,6 +1033,8 @@ local function StopAllDragging()
         handle.StopDragging()
         handle.resize.StopResize()
     end
+    -- Every layout change starts here; a number typed before it is outdated.
+    SyncSize(true)
 end
 
 events:RegisterEvent("ADDON_LOADED")
@@ -1484,8 +1490,14 @@ local function CreatePanel()
         local positions = CopyPositions(draftPositions)
         local design = not key and not UsingCombinedBags() and (designChoice or "Classic Stack")
         for _, bag in ipairs(bags) do
-            -- Reset gives the backpack a position, but it still starts the stack.
-            if not designChoice and bag.key ~= "bag0" and HasPosition(positions[bag.key]) then design = nil end
+            if not designChoice and HasPosition(positions[bag.key]) then
+                -- Reset gives the backpack a position, but it still starts the
+                -- stack unless the player moved it. Blizzard's first pass can
+                -- leave it a little higher than its final spot.
+                local right = UIParent:GetWidth() - RightBarWidth() - 10
+                local lift = bag.y - bag.h - (CONTAINER_OFFSET_Y or 85)
+                if bag.key ~= "bag0" or math.abs(bag.x - right) > 2 or math.abs(lift) > 24 then design = nil end
+            end
         end
         PinBags(positions, bags, key)
         UpdateGlue(positions, bags)
@@ -1496,6 +1508,26 @@ local function CreatePanel()
             if (not key or bag.key == key) and HasPosition(position) then
                 local x, y = Clamp(position.x, position.y, bag.w, bag.h)
                 table.insert(group, {key = bag.key, x = x, y = y, w = bag.w, h = bag.h, ratio = value / BagScale(bag.key)})
+            end
+        end
+        -- Closed bags with a saved spot move along, so they fit when reopened.
+        local seen, shownWidth, shownHeight = {}, 0, 0
+        for _, bag in ipairs(bags) do
+            seen[bag.key] = true
+            local size = knownSizes[bag.key]
+            shownWidth, shownHeight = shownWidth + size.w / #bags, shownHeight + size.h / #bags
+        end
+        for _, bagKey in ipairs(key and {} or StyleKeys()) do
+            local position = positions[bagKey]
+            if not seen[bagKey] and HasPosition(position) then
+                -- A bag not opened this session gets the average size.
+                local size, scale = knownSizes[bagKey] or {w = shownWidth, h = shownHeight}, BagScale(bagKey)
+                local w, h = size.w * scale / 100, size.h * scale / 100
+                local x, y = position.x, position.y
+                local beside = bagKey ~= "combined" and position.glue and CombinedRect()
+                if beside then x, y = ForeverBagMoverLayout.GluedPosition(position.glue, beside) end
+                x, y = Clamp(x, y, w, h)
+                table.insert(group, {key = bagKey, x = x, y = y, w = w, h = h, ratio = value / scale})
             end
         end
         local width, height, result = UIParent:GetWidth(), UIParent:GetHeight() - 28, nil
@@ -1584,6 +1616,7 @@ local function CreatePanel()
     -- show a number only when every open bag has that size.
     SyncSize = function(replace)
         if typing and not replace then return end
+        typing = false
         local size
         local key = SizeKey()
         for _, bagKey in ipairs(key and {key} or SizeKeys()) do
@@ -1595,7 +1628,6 @@ local function CreatePanel()
     end
     table.insert(syncs, function() SyncSize() end)
     local function StopTyping()
-        typing = false
         sizeBox:ClearFocus()
         SyncSize(true)
     end
@@ -1613,8 +1645,9 @@ local function CreatePanel()
         StopTyping()
         return applied
     end
-    sizeBox:SetScript("OnEditFocusGained", function() typing = true end)
-    sizeBox:SetScript("OnEditFocusLost", function() typing = false end)
+    sizeBox:SetScript("OnTextChanged", function(_, byPlayer)
+        if byPlayer then typing = true end
+    end)
     sizeBox:SetScript("OnEnterPressed", ApplySize)
     sizeBox:SetScript("OnEscapePressed", StopTyping)
     AddButton("ForeverBagMoverSetSize", "Set", 300, -138, 64, ApplySize)

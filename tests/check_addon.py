@@ -703,8 +703,8 @@ def main() -> None:
         local addMessage = DEFAULT_CHAT_FRAME.AddMessage
         DEFAULT_CHAT_FRAME.AddMessage = function(_, text) said = text end
         local function Type(text)
-            box.scripts.OnEditFocusGained(box)
             box:SetText(text)
+            box.scripts.OnTextChanged(box, true)
             box.scripts.OnEnterPressed(box)
         end
         local function Pick(label)
@@ -744,14 +744,25 @@ def main() -> None:
         grip.scripts.OnUpdate()
         assert(box:GetText() == tostring(ContainerFrame1.scale * 100) and box:GetText() ~= '90')
         grip.scripts.OnDragStop()
+        -- A number typed before a later drag or layout change is dropped.
+        box:SetText('60')
+        box.scripts.OnTextChanged(box, true)
+        cursorX, cursorY = 800, 200
+        grip.scripts.OnDragStart()
+        assert(box:GetText() ~= '60')
+        grip.scripts.OnDragStop()
+        box:SetText('60')
+        box.scripts.OnTextChanged(box, true)
+        ForeverBagMoverGrid.scripts.OnClick()
+        assert(box:GetText() ~= '60')
         -- A number still being typed is not lost on Done.
         Pick('All bags')
-        box.scripts.OnEditFocusGained(box)
         box:SetText('20')
+        box.scripts.OnTextChanged(box, true)
         ForeverBagMoverDone.scripts.OnClick()
         assert(ForeverBagMoverArrangePanel:IsShown(), 'Done waits for a valid number')
-        box.scripts.OnEditFocusGained(box)
         box:SetText('80')
+        box.scripts.OnTextChanged(box, true)
         ForeverBagMoverDone.scripts.OnClick()
         assert(not ForeverBagMoverArrangePanel:IsShown())
         local scales = ForeverBagMoverDB.scales
@@ -2072,6 +2083,27 @@ def check_glue_and_keyring() -> None:
         rects = Rects(75)
         assert(rects[5].y > 800, 'The dragged bag is not put back in the row')
         SlashCmdList.FOREVERBAGMOVER('cancel')
+        -- A backpack the player moved is not put back in the default stack.
+        for id = 1, 4 do column[id]:Hide() end
+        ForeverBagMoverDB.positions = {bag0 = {x = 700, y = 900}}
+        SlashCmdList.FOREVERBAGMOVER('')
+        Size(80)
+        assert(math.abs(column[0].point[4] * 0.8 - 700) < 200 and column[0].point[5] * 0.8 > 800, 'The backpack stays near its spot')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        for id = 1, 4 do column[id]:Show() end
+        -- Closed bags with a saved spot move with the rest.
+        ForeverBagMoverDB.positions = {bag0 = {x = 700, y = 900}, bag1 = {x = 886, y = 900}, bag2 = {x = 700, y = 580},
+            bag3 = {x = 886, y = 580}, bag4 = {x = 1072, y = 900}}
+        for _, size in ipairs({50, 120, 130}) do
+            SlashCmdList.FOREVERBAGMOVER('')
+            column[1]:Hide()
+            column[3]:Hide()
+            Size(size)
+            SlashCmdList.FOREVERBAGMOVER('done')
+            column[1]:Show()
+            column[3]:Show()
+            Rects(size)
+        end
     ''')
 
 

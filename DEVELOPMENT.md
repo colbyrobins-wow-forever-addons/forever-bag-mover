@@ -191,6 +191,8 @@ After the user accepts in-game results and requests release preparation:
 - Sizing every bag lays out Blizzard's stack or an unchanged ready-made layout
   again. Other layouts scale by the largest ratio, so bags never overlap, but gaps
   grow or shrink too. A size that cannot fit is refused.
+- Closed bags with a saved spot are sized and moved too, using the size last seen
+  this session, or the average of the open bags.
 - Sizing one bag can cover its neighbor, as with a corner drag.
 - In-game test pending.
 
