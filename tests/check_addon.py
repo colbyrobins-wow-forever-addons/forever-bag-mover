@@ -1749,6 +1749,40 @@ def check_glue_and_keyring() -> None:
         ForeverBagMoverLoadPreset.scripts.OnClick()
         assert(At(ContainerFrameCombinedBags, 900, 700) and Shown() == 'Both', 'Then it loads')
         SlashCmdList.FOREVERBAGMOVER('cancel')
+
+        -- Saving says which bags a preset leaves out: closed and never placed.
+        local slots = {[0] = 16, [1] = 8, [2] = 8, [3] = 8, [5] = 20} -- bag 4's slot is empty
+        C_Container = {GetContainerNumSlots = function(id) return slots[id] or 0 end}
+        local function SaveWith(saved)
+            LoadWith(saved)
+            SlashCmdList.FOREVERBAGMOVER('')
+            ForeverBagMoverPresetName:SetText('Note')
+            ForeverBagMoverSavePreset.scripts.OnClick()
+            local message = said
+            SlashCmdList.FOREVERBAGMOVER('cancel')
+            assert(message:find('Saved account-wide preset: Note', 1, true), 'The preset is saved either way')
+            return message
+        end
+        local spot = {x = 500, y = 500}
+        cvars.combinedBags = false
+        ContainerFrameCombinedBags:Hide()
+        ContainerFrame2:Hide()
+        assert(SaveWith({}):find('4 closed bags are not included', 1, true), 'Empty slots and the key ring do not count')
+        local kept = shared.presets.Note.positions
+        assert(kept.bag5 and not kept.bag0 and not kept.bag1, 'The preset itself is unchanged')
+        assert(SaveWith({bag0 = spot, bag1 = spot, bag2 = spot}):find('1 closed bag is not included', 1, true))
+        assert(not SaveWith({bag0 = spot, bag1 = spot, bag2 = spot, bag3 = spot}):find('included', 1, true),
+            'Closed bags that were placed are in the preset')
+        -- Beside the combined bag, the reagent bag follows unless placed.
+        cvars.combinedBags = true
+        ContainerFrame1:Hide()
+        assert(SaveWith({}):find('The closed combined bag is not included', 1, true))
+        ContainerFrameCombinedBags:Show()
+        assert(not SaveWith({}):find('included', 1, true), 'A following reagent bag needs no note')
+        cvars.combinedBags = false
+        ContainerFrameCombinedBags:Hide()
+        C_Container = nil
+        assert(not SaveWith({}):find('included', 1, true), 'No note when bag sizes are unknown')
         altDown = false
     ''')
 
