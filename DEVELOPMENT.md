@@ -196,6 +196,7 @@ After the user accepts in-game results and requests release preparation:
   this session. One not opened yet is left alone, and a message names it.
 - Sizing only a glued bag keeps its side facing the combined bag in place.
 - Sizing one bag can cover its neighbor, as with a corner drag.
+- The owner asked for the Reset button during the first playtest.
 - In-game test pending.
 
 ### Note for closed bags when saving a preset

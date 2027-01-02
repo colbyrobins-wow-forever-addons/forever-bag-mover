@@ -4,7 +4,8 @@
   campfire kits and the camp objects you place beside a campfire for buffs,
   crafting, and services.
 - New **Size** box in the `/fbm` panel: type an exact bag size from 50 to 150
-  percent for one bag or for all of them. Dragging a corner still works.
+  percent for one bag or for all of them, or click **Reset** for 100 percent.
+  Dragging a corner still works.
 - Fixed the top bag dropping onto the one below it when you first move or resize
   a bag in a tall default stack, such as after **Reset layout**.
 - Right-click the filter button to reset any filter, even in combat. The

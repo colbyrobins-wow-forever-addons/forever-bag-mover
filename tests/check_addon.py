@@ -746,6 +746,24 @@ def main() -> None:
         box:SetText(' 90% ')
         ForeverBagMoverSetSize.scripts.OnClick()
         assert(ContainerFrame1.scale == 0.9 and ContainerFrame2.scale == 0.9 and box:GetText() == '90')
+        -- Reset goes back to 100% for the picked bag, then for all of them.
+        Pick('Backpack')
+        box:SetText('60')
+        box.scripts.OnTextChanged(box, true)
+        ForeverBagMoverResetSize.scripts.OnClick(ForeverBagMoverResetSize)
+        assert(ContainerFrame1.scale == 1 and ContainerFrame2.scale == 0.9 and box:GetText() == '100', 'Only the picked bag resets')
+        Pick('All bags')
+        ForeverBagMoverResetSize.scripts.OnClick(ForeverBagMoverResetSize)
+        assert(ContainerFrame1.scale == 1 and ContainerFrame2.scale == 1 and box:GetText() == '100')
+        assert(ForeverBagMoverDB.scales.bag0 == 150, 'Still a preview')
+        Type('90')
+        combat = true
+        ForeverBagMoverResetSize.scripts.OnClick(ForeverBagMoverResetSize)
+        assert(ContainerFrame1.scale == 0.9, 'Not in combat')
+        combat = false
+        ForeverBagMoverResetSize.scripts.OnEnter(ForeverBagMoverResetSize)
+        assert(GameTooltip.text == 'Back to 100% size')
+        ForeverBagMoverResetSize.scripts.OnLeave()
         -- The number follows a corner drag.
         local grip = frames[4].resize
         cursorX, cursorY = 800, 200

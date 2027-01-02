@@ -1606,7 +1606,7 @@ local function CreatePanel()
         SyncPanel()
         if #skippedNames > 0 then
             Message("Not resized, because it is closed and has not been opened yet: " .. table.concat(skippedNames, ", ")
-                .. ". Open it and click Set again to include it.")
+                .. ". Open it and set the size again to include it.")
         end
         return true
     end
@@ -1632,7 +1632,7 @@ local function CreatePanel()
             SyncSize(true)
         end
     end)
-    AddPicker("ForeverBagMoverSize", -138, 144,
+    AddPicker("ForeverBagMoverSize", -138, 116,
         function()
             local names = {"All bags"}
             for _, key in ipairs(SizeKeys()) do table.insert(names, BagLabel(key)) end
@@ -1648,10 +1648,10 @@ local function CreatePanel()
         end)
     local sizeBox = CreateFrame("EditBox", "ForeverBagMoverSizeBox", panel, "InputBoxTemplate")
     sizeBox:SetSize(36, 22)
-    sizeBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 242, -138)
+    sizeBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 212, -138)
     sizeBox:SetAutoFocus(false)
     sizeBox:SetMaxLetters(5)
-    Text("%", 282, -138)
+    Text("%", 251, -138)
     local typing = false
     -- Leaves a number being typed alone, unless told to replace it. All bags
     -- show a number only when every open bag has that size.
@@ -1672,8 +1672,8 @@ local function CreatePanel()
         sizeBox:ClearFocus()
         SyncSize(true)
     end
-    -- Returns false if the typed size was refused.
-    local function ApplySize()
+    -- Applies a size, or the typed one. Returns false if it was refused.
+    local function ApplySize(fixed)
         if not draftPositions or InCombatLockdown() then StopTyping() return false end
         if sizeKey and not SizeKey() then
             Message("That bag is closed. Nothing was resized.")
@@ -1681,7 +1681,7 @@ local function CreatePanel()
             SyncPanel()
             return false
         end
-        local value = tonumber(sizeBox:GetText():match("^%s*(%d+)%s*%%?%s*$"))
+        local value = fixed or tonumber(sizeBox:GetText():match("^%s*(%d+)%s*%%?%s*$"))
         local applied = value and value >= 50 and value <= 150
         if not applied then
             Message("Enter a bag size from 50 to 150.")
@@ -1695,9 +1695,17 @@ local function CreatePanel()
     sizeBox:SetScript("OnTextChanged", function(_, byPlayer)
         if byPlayer then typing = true end
     end)
-    sizeBox:SetScript("OnEnterPressed", ApplySize)
+    sizeBox:SetScript("OnEnterPressed", function() ApplySize() end)
     sizeBox:SetScript("OnEscapePressed", StopTyping)
-    AddButton("ForeverBagMoverSetSize", "Set", 300, -138, 64, ApplySize)
+    AddButton("ForeverBagMoverSetSize", "Set", 266, -138, 42, function() ApplySize() end)
+    local resetSize = AddButton("ForeverBagMoverResetSize", "Reset", 310, -138, 54, function() ApplySize(100) end)
+    resetSize:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Back to 100% size")
+        GameTooltip:AddLine("For the bag picked here, or all bags.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    resetSize:SetScript("OnLeave", function() GameTooltip:Hide() end)
     Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -162)
 
     local presetChoice, characterChoice
