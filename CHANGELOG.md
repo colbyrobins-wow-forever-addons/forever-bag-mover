@@ -10,6 +10,8 @@
   and layout changes still wait until combat ends.
 - Fixed bags no longer moving, and presets no longer applying, for the rest of
   the session after an error while a bag was being placed or resized.
+- Saving a preset now tells you when closed bags are not included, so you can
+  open all your bags and save again.
 
 # 0.10.2 - 2026-12-29
 

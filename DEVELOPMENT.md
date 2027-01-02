@@ -183,6 +183,15 @@ After the user accepts in-game results and requests release preparation:
 
 ## Current work — 2026-12-28
 
+### Note for closed bags when saving a preset
+
+- Requested by the user. A preset holds only bags that are open or already
+  placed. In game, the user saved one with a single bag open; loading it left
+  the other bags at Blizzard's defaults. Saving now counts the equipped bags left
+  out. What is saved and loaded is unchanged. The key ring is never counted, nor
+  the reagent bag in combined mode, where it follows the combined bag.
+- Related to issue #1, not confirmed as its cause. In-game test pending.
+
 ### Warning for presets of the other bag style
 
 - Requested by the user: loading a preset saved with the other bag style seemed

@@ -133,6 +133,8 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Enter Arrange mode, type a name beside **Save as**, and click **Save**.
   This saves the current preview to the account-wide library immediately.
   Saving the same name replaces that preset; Cancel does not undo a preset save.
+- Open all your bags before saving. Closed bags that were never placed are not
+  included, and a chat message says how many were left out.
 - Pick a name from the **Preset** dropdown, then click **Load**.
   Loading changes only the preview. Choose Done to apply it or Cancel to undo.
 - When you open the panel, the **Preset** box shows the preset your open bags

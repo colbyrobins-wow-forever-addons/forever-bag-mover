@@ -1538,6 +1538,26 @@ local function CreatePanel()
     nameBox:SetMaxLetters(40)
     nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     nameBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    -- Says which bags a new preset leaves out: closed ones that were never placed.
+    -- The reagent bag follows the combined bag, and the key ring is often closed
+    -- on purpose, so neither counts there.
+    local function MissingNote(snapshot)
+        local subject
+        if snapshot.style == "combined" then
+            if snapshot.positions.combined then return "" end
+            subject = "The closed combined bag is"
+        else
+            local slots = C_Container and C_Container.GetContainerNumSlots
+            if not slots then return "" end
+            local missing = 0
+            for id = 0, (NUM_TOTAL_BAG_FRAMES or 5) do
+                if not snapshot.positions["bag" .. id] and (slots(id) or 0) > 0 then missing = missing + 1 end
+            end
+            if missing == 0 then return "" end
+            subject = missing == 1 and "1 closed bag is" or missing .. " closed bags are"
+        end
+        return ". " .. subject .. " not included. Open all your bags and save again to include every bag."
+    end
     AddButton("ForeverBagMoverSavePreset", "Save", 288, -214, 76, function()
         if not draftPositions or InCombatLockdown() then return end
         local name = ForeverBagMoverPresets.Name(nameBox:GetText())
@@ -1556,7 +1576,7 @@ local function CreatePanel()
         SyncPanel()
         nameBox:SetText("")
         nameBox:ClearFocus()
-        Message("Saved account-wide preset: " .. name)
+        Message("Saved account-wide preset: " .. name .. MissingNote(snapshot))
     end)
     Text("Copy from", 16, -242)
     AddPicker("ForeverBagMoverCharacterSelect", -242, 196,
