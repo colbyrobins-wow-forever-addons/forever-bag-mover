@@ -99,8 +99,13 @@ character, works in combat, and `/fbm` still opens the panel while it is hidden.
   available for the combined bag.
 - **Resize grip:** In Arrange mode, drag the bottom-right corner of a bag to
   resize it smoothly from 50% to 150%. Each bag slot and the combined bag retain
-  their own scale. Done saves; Cancel restores. Presets and Reset layout affect
-  positions only.
+  their own scale. Done saves; Cancel restores. Presets hold positions only.
+- **Size:** Pick one bag or **All bags**, type a number from 50 to 150, and press
+  Enter or click **Set**. **Reset** goes back to 100% without resetting positions. All bags
+  includes closed ones, except a placed bag not opened yet this session; a chat
+  message names it. Bags close
+  together keep their gaps and stay lined up; bags elsewhere stay where they are
+  unless something grows into them. The box is empty when the open bags have different sizes, and follows corner drags.
 - **Gap:** Slide spacing from 0 to 24 UI pixels in steps of 4 (default 8).
   Click a layout button again to apply the new spacing.
 - **Snap to edges:** Drag near another bag's edges or the screen edge to align. Cyan

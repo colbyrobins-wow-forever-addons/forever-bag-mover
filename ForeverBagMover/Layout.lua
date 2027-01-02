@@ -19,6 +19,182 @@ function ForeverBagMoverLayout.Translate(bags, dx, dy, width, height)
     return result
 end
 
+-- The glue for a bag of the given size when only its own size changes: the side
+-- facing the combined bag stays put, and so does the edge it is lined up by.
+function ForeverBagMoverLayout.ResizeGlue(glue, w, h, ratio)
+    local growX, growY = w * (ratio - 1), h * (ratio - 1)
+    local dx, dy = glue.dx, glue.dy
+    -- Offsets are to the bag's top-right corner, which moves unless it is kept.
+    if glue.h == "left" and dx > 1 or glue.h == "right" and dx - w >= -1 then dx = dx + growX end
+    if glue.v == "bottom" and dy > 1 or glue.v == "top" and dy - h >= -1 then dy = dy + growY end
+    return {h = glue.h, v = glue.v, dx = dx, dy = dy}
+end
+
+-- Resizes bags along one axis. Each span has `low`, `high`, and a `ratio`; the
+-- result has their new edges. The order of all edges is kept, so bags beside
+-- each other stay that way, and so are gaps no bag reaches across, up to `cap`.
+-- A bag that was smaller than the rest first grows into the hole beside it.
+local function Spread(spans, cap)
+    local edges, nodes, uniform = {}, {}, true
+    for _, span in ipairs(spans) do
+        table.insert(edges, span.low)
+        table.insert(edges, span.high)
+        if math.abs(span.ratio - spans[1].ratio) > 0.001 then uniform = false end
+    end
+    table.sort(edges)
+    for _, edge in ipairs(edges) do
+        if #nodes == 0 or edge - nodes[#nodes] > 1 then table.insert(nodes, edge) end
+    end
+    local function Node(edge)
+        for index = #nodes, 1, -1 do
+            if edge >= nodes[index] then return index end
+        end
+        return 1
+    end
+    local lows, highs, starts, ends = {}, {}, {}, {}
+    for index, span in ipairs(spans) do
+        lows[index], highs[index] = Node(span.low), Node(span.high)
+        starts[lows[index]] = (starts[lows[index]] or 0) + 1
+        ends[highs[index]] = (ends[highs[index]] or 0) + 1
+    end
+    local least = math.huge
+    for _, span in ipairs(spans) do least = math.min(least, span.ratio) end
+    local holes = {}
+    for index, span in ipairs(spans) do holes[index] = (span.high - span.low) * (span.ratio / least - 1) end
+    -- How much of a gap the bags beside it take; each hole is used only once.
+    local function Fill(room, edge, node)
+        local most = 0
+        for index in ipairs(spans) do
+            if edge[index] == node then most = math.max(most, holes[index]) end
+        end
+        most = math.min(most, math.max(0, room))
+        for index in ipairs(spans) do
+            if edge[index] == node then holes[index] = math.max(0, holes[index] - most) end
+        end
+        return most
+    end
+    local spots = {0}
+    for node = 2, #nodes do
+        local length, covered = nodes[node] - nodes[node - 1], false
+        for index in ipairs(spans) do
+            if lows[index] < node and highs[index] >= node then covered = true end
+        end
+        local step = 0
+        if not covered then
+            length = length - Fill(length - 8, highs, node - 1)
+            length = length - Fill(length - 8, lows, node)
+            step = math.min(length, cap)
+        elseif uniform then step = length * spans[1].ratio
+        elseif ends[node - 1] and starts[node] then step = math.min(length, 8) end
+        spots[node] = spots[node - 1] + step
+        for index, span in ipairs(spans) do
+            if highs[index] == node then
+                spots[node] = math.max(spots[node], spots[lows[index]] + (span.high - span.low) * span.ratio)
+            end
+        end
+    end
+    local result = {}
+    for index, span in ipairs(spans) do
+        -- Line up by the edge shared with other bags, or else the high one.
+        local size = (span.high - span.low) * span.ratio
+        local byLow = starts[lows[index]] > 1 and ends[highs[index]] == 1
+        local low = byLow and spots[lows[index]] or spots[highs[index]] - size
+        result[index] = {low = low, high = low + size}
+    end
+    return result
+end
+
+-- Resizes bags that belong together. The corner of the group nearest the
+-- screen's own corner stays put, unless that leaves the screen.
+local function ResizeGroup(bags, width, height, cap)
+    local across, up = {}, {}
+    for index, bag in ipairs(bags) do
+        across[index] = {low = bag.x - bag.w, high = bag.x, ratio = bag.ratio}
+        up[index] = {low = bag.y - bag.h, high = bag.y, ratio = bag.ratio}
+    end
+    local function Bounds(spans)
+        local low, high = math.huge, -math.huge
+        for _, span in ipairs(spans) do low, high = math.min(low, span.low), math.max(high, span.high) end
+        return low, high
+    end
+    local function Shift(before, after)
+        local low, high = Bounds(before)
+        local newLow, newHigh = Bounds(after)
+        return low + high, low - newLow, high - newHigh
+    end
+    local newAcross, newUp = Spread(across, cap), Spread(up, cap)
+    local resized = {}
+    for index, bag in ipairs(bags) do
+        local x, y = newAcross[index], newUp[index]
+        resized[index] = {key = bag.key, x = x.high, y = y.high, w = x.high - x.low, h = y.high - y.low}
+    end
+    local middleX, keepLeft, keepRight = Shift(across, newAcross)
+    local middleY, keepBottom, keepTop = Shift(up, newUp)
+    local moved = ForeverBagMoverLayout.Translate(resized, middleX > width and keepRight or keepLeft,
+        middleY < height and keepBottom or keepTop, width, height)
+    if not moved then return nil end
+    for _, bag in ipairs(resized) do bag.x, bag.y = moved[bag.key].x, moved[bag.key].y end
+    return resized
+end
+
+-- Positions for bags whose sizes change by their own `ratio`, or nil if they
+-- cannot fit. Bags close together are resized as a group that keeps its gaps;
+-- groups elsewhere stay where they are unless a growing one runs into them.
+function ForeverBagMoverLayout.Resize(bags, width, height)
+    local groups = {}
+    local function Merge(first, second)
+        for _, bag in ipairs(groups[second]) do table.insert(groups[first], bag) end
+        table.remove(groups, second)
+    end
+    -- Merges the first two groups that `meet`; false when none do.
+    local function MergeAny(meet)
+        for first = 1, #groups do
+            for second = first + 1, #groups do
+                if meet(first, second) then Merge(first, second) return true end
+            end
+        end
+        return false
+    end
+    local function AnyPair(a, b, check)
+        for _, one in ipairs(a) do
+            for _, other in ipairs(b) do
+                if check(one, other) then return true end
+            end
+        end
+        return false
+    end
+    local widest, tallest = 0, 0
+    for index, bag in ipairs(bags) do
+        groups[index] = {bag}
+        widest, tallest = math.max(widest, bag.w), math.max(tallest, bag.h)
+    end
+    -- A small bag in a row or column leaves a hole, so allow for a full-size one.
+    local function Near(a, b)
+        local gapX = math.max(a.x - a.w - b.x, b.x - b.w - a.x)
+        local gapY = math.max(a.y - a.h - b.y, b.y - b.h - a.y)
+        return (gapX < 0 or gapY < 0) and gapX <= 28 + widest - math.min(a.w, b.w)
+            and gapY <= 28 + tallest - math.min(a.h, b.h)
+    end
+    while MergeAny(function(first, second) return AnyPair(groups[first], groups[second], Near) end) do end
+    while true do
+        local resized = {}
+        for index, group in ipairs(groups) do
+            -- Wide gaps close only when the bags would not fit otherwise.
+            resized[index] = ResizeGroup(group, width, height, math.huge) or ResizeGroup(group, width, height, 8)
+            if not resized[index] then return nil end
+        end
+        if not MergeAny(function(first, second)
+            return AnyPair(resized[first], resized[second], ForeverBagMoverLayout.Overlaps)
+        end) then
+            local result = {}
+            for _, group in ipairs(resized) do
+                for _, bag in ipairs(group) do result[bag.key] = {x = bag.x, y = bag.y} end
+            end
+            return result
+        end
+    end
+end
+
 function ForeverBagMoverLayout.Arrange(bags, mode, gap, width, height)
     local columns = mode == "row" and #bags or (mode == "column" and 1 or math.ceil(math.sqrt(#bags)))
     local result = {}

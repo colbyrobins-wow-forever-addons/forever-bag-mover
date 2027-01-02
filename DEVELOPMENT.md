@@ -183,6 +183,25 @@ After the user accepts in-game results and requests release preparation:
 
 ## Current work — 2026-12-28
 
+### Typed bag size (issue #8)
+
+- Requested by a player on CurseForge. The panel has a new Size row, so everything
+  below it moved down 28 pixels. The bag picker starts on All bags each time the
+  panel opens and switches to a bag when its corner is dragged.
+- Sizing every bag lays out Blizzard's stack or an unchanged ready-made layout
+  again, recognized by comparing saved spots, so it also works after a reload. Other layouts are resized in groups of nearby bags, which keep their
+  gaps and shared edges. Groups that grow into each other are merged. A size that
+  cannot fit is refused.
+- Closed bags with a saved spot are sized and moved too, using the size last seen
+  this session. One not opened yet is left alone, and a message names it.
+- Sizing only a glued bag keeps its side facing the combined bag in place.
+- Checked in wow-ui-sim with Blizzard's own bag code. It showed a hole left in a
+  column after one bag was sized alone, and a closed stack bag reopening on top
+  of another; both are fixed. The simulator does not replace the client test.
+- Sizing one bag can cover its neighbor, as with a corner drag.
+- The owner asked for the Reset button during the first playtest.
+- In-game test pending.
+
 ### Note for closed bags when saving a preset
 
 - Requested by the user. A preset holds only bags that are open or already
