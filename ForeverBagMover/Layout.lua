@@ -33,6 +33,7 @@ end
 -- Resizes bags along one axis. Each span has `low`, `high`, and a `ratio`; the
 -- result has their new edges. The order of all edges is kept, so bags beside
 -- each other stay that way, and so are gaps no bag reaches across, up to `cap`.
+-- A bag that was smaller than the rest first grows into the hole beside it.
 local function Spread(spans, cap)
     local edges, nodes, uniform = {}, {}, true
     for _, span in ipairs(spans) do
@@ -56,6 +57,22 @@ local function Spread(spans, cap)
         starts[lows[index]] = (starts[lows[index]] or 0) + 1
         ends[highs[index]] = (ends[highs[index]] or 0) + 1
     end
+    local least = math.huge
+    for _, span in ipairs(spans) do least = math.min(least, span.ratio) end
+    local holes = {}
+    for index, span in ipairs(spans) do holes[index] = (span.high - span.low) * (span.ratio / least - 1) end
+    -- How much of a gap the bags beside it take; each hole is used only once.
+    local function Fill(room, edge, node)
+        local most = 0
+        for index in ipairs(spans) do
+            if edge[index] == node then most = math.max(most, holes[index]) end
+        end
+        most = math.min(most, math.max(0, room))
+        for index in ipairs(spans) do
+            if edge[index] == node then holes[index] = math.max(0, holes[index] - most) end
+        end
+        return most
+    end
     local spots = {0}
     for node = 2, #nodes do
         local length, covered = nodes[node] - nodes[node - 1], false
@@ -63,7 +80,10 @@ local function Spread(spans, cap)
             if lows[index] < node and highs[index] >= node then covered = true end
         end
         local step = 0
-        if not covered then step = math.min(length, cap)
+        if not covered then
+            length = length - Fill(length - 8, highs, node - 1)
+            length = length - Fill(length - 8, lows, node)
+            step = math.min(length, cap)
         elseif uniform then step = length * spans[1].ratio
         elseif ends[node - 1] and starts[node] then step = math.min(length, 8) end
         spots[node] = spots[node - 1] + step

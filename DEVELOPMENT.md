@@ -195,6 +195,9 @@ After the user accepts in-game results and requests release preparation:
 - Closed bags with a saved spot are sized and moved too, using the size last seen
   this session. One not opened yet is left alone, and a message names it.
 - Sizing only a glued bag keeps its side facing the combined bag in place.
+- Checked in wow-ui-sim with Blizzard's own bag code. It showed a hole left in a
+  column after one bag was sized alone, and a closed stack bag reopening on top
+  of another; both are fixed. The simulator does not replace the client test.
 - Sizing one bag can cover its neighbor, as with a corner drag.
 - The owner asked for the Reset button during the first playtest.
 - In-game test pending.

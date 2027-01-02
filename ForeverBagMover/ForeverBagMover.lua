@@ -1540,6 +1540,17 @@ local function CreatePanel()
                 local ratio = resize and bag.ratio or 1
                 sized[index] = {key = bag.key, x = bag.x, y = bag.y, w = bag.w * ratio, h = bag.h * ratio}
             end
+            -- Equipped bags closed before they had a spot get one in the layout,
+            -- or they would reopen on top of the bags that moved up.
+            local slots = resize and C_Container and C_Container.GetContainerNumSlots
+            for id = 0, slots and (NUM_TOTAL_BAG_FRAMES or 5) or -1 do
+                local bagKey = "bag" .. id
+                local size = not HasPosition(positions[bagKey]) and knownSizes[bagKey]
+                if size and (slots(id) or 0) > 0 then
+                    table.insert(sized, {key = bagKey, x = 0, y = 0, w = size.w * value / 100, h = size.h * value / 100})
+                end
+            end
+            table.sort(sized, function(a, b) return a.key < b.key end)
             return ForeverBagMoverLayout.Design(sized, name, spacing, width, height,
                 RightBarWidth() + 10, CONTAINER_OFFSET_Y or 85)
         end

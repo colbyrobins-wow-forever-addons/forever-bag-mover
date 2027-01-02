@@ -703,6 +703,14 @@ def main() -> None:
         for _, bag in ipairs(grid) do
             assert(sized[bag.key].x == bag.x and sized[bag.key].y == bag.y, 'Bags already the right size stay put')
         end
+        -- A small bag alone in its column grows into its own hole, above or below it.
+        for _, y in ipairs({761, 673}) do
+            local stack = {{key = 'a', x = 1900, y = 305, w = 178, h = 220, ratio = 1}, {key = 'b', x = 1900, y = 533, w = 178, h = 220, ratio = 1},
+                {key = 'c', x = 1900, y = y, w = 107, h = 132, ratio = 5 / 3}, {key = 'd', x = 1900, y = 989, w = 178, h = 220, ratio = 1}}
+            sized = geometry.Resize(stack, 1920, 1052)
+            assert(sized.a.y == 305 and sized.b.y == 533 and math.abs(sized.c.y - 761) < 0.01 and math.abs(sized.d.y - 989) < 0.01,
+                'The column closes up again')
+        end
         -- Bags on opposite sides of the screen do not push each other off it.
         local spread = {{key = 'a', x = 210, y = 1040, w = 200, h = 300, ratio = 1.5}, {key = 'b', x = 1910, y = 310, w = 200, h = 300, ratio = 1.5}}
         sized = geometry.Resize(spread, 1920, 1052)
@@ -2233,6 +2241,25 @@ def check_glue_and_keyring() -> None:
             assert(math.abs(row[id - 1].x - row[id - 1].w - row[id].x - 8) < 0.01, 'The row keeps its gap around a closed bag')
         end
         ForeverBagMoverDB.scales = {}
+        -- A bag closed from the default stack keeps its place in it.
+        ForeverBagMoverDB.positions = {}
+        UpdateContainerFrameAnchors()
+        C_Container = {}
+        for _, slots in ipairs({16, 0}) do
+            C_Container.GetContainerNumSlots = function() return slots end
+            ForeverBagMoverDB.positions = {}
+            UpdateContainerFrameAnchors()
+            SlashCmdList.FOREVERBAGMOVER('')
+            column[2]:Hide()
+            Size(80)
+            assert((ForeverBagMoverDB.positions.bag2 == nil))
+            SlashCmdList.FOREVERBAGMOVER('done')
+            assert((ForeverBagMoverDB.positions.bag2 ~= nil) == (slots > 0), 'An empty bag slot takes no room')
+            column[2]:Show()
+            if slots > 0 then Rects(80) end
+            ForeverBagMoverDB.scales = {}
+        end
+        C_Container = nil
         -- A closed bag the player moved elsewhere is not pulled into the stack.
         ForeverBagMoverDB.positions = {bag4 = {x = 500, y = 900}}
         column[4]:Hide()
