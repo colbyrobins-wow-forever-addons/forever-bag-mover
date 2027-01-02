@@ -2091,6 +2091,50 @@ def check_glue_and_keyring() -> None:
         assert(math.abs(column[0].point[4] * 0.8 - 700) < 200 and column[0].point[5] * 0.8 > 800, 'The backpack stays near its spot')
         SlashCmdList.FOREVERBAGMOVER('cancel')
         for id = 1, 4 do column[id]:Show() end
+        -- The stack keeps its gap over several sizes, Done, and a new session.
+        ForeverBagMoverDB.positions = {}
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        SlashCmdList.FOREVERBAGMOVER('reset')
+        for index, size in ipairs({80, 110, 90, 60}) do
+            Size(size)
+            local stack = Rects(size)
+            assert(math.abs(stack[2].y - stack[2].h - stack[1].y - 8) < 0.01, 'The gap is still 8 at ' .. size)
+            if index > 1 then
+                SlashCmdList.FOREVERBAGMOVER('done')
+                SlashCmdList.FOREVERBAGMOVER('')
+            end
+        end
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        ForeverBagMoverDB.scales = {}
+        -- A saved layout is still recognized with a bag in the middle closed.
+        ForeverBagMoverDB.positions = {}
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        ForeverBagMoverDesign.menuEntries[2].choose()
+        SlashCmdList.FOREVERBAGMOVER('done')
+        SlashCmdList.FOREVERBAGMOVER('')
+        column[1]:Hide()
+        Size(70)
+        SlashCmdList.FOREVERBAGMOVER('done')
+        column[1]:Show()
+        local row = Rects(70)
+        for id = 2, 5 do
+            assert(math.abs(row[id - 1].x - row[id - 1].w - row[id].x - 8) < 0.01, 'The row keeps its gap around a closed bag')
+        end
+        ForeverBagMoverDB.scales = {}
+        -- A closed bag the player moved elsewhere is not pulled into the stack.
+        ForeverBagMoverDB.positions = {bag4 = {x = 500, y = 900}}
+        column[4]:Hide()
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        Size(80)
+        SlashCmdList.FOREVERBAGMOVER('done')
+        local moved = ForeverBagMoverDB.positions.bag4
+        assert(moved.x < 1000 and moved.y > 600, 'The closed bag keeps its own place')
+        column[4]:Show()
+        Rects(80)
+        ForeverBagMoverDB.scales = {}
         -- Closed bags with a saved spot move with the rest.
         ForeverBagMoverDB.positions = {bag0 = {x = 700, y = 900}, bag1 = {x = 886, y = 900}, bag2 = {x = 700, y = 580},
             bag3 = {x = 886, y = 580}, bag4 = {x = 1072, y = 900}}

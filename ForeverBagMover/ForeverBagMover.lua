@@ -1488,17 +1488,6 @@ local function CreatePanel()
         StopAllDragging()
         local bags = VisibleBags()
         local positions = CopyPositions(draftPositions)
-        local design = not key and not UsingCombinedBags() and (designChoice or "Classic Stack")
-        for _, bag in ipairs(bags) do
-            if not designChoice and HasPosition(positions[bag.key]) then
-                -- Reset gives the backpack a position, but it still starts the
-                -- stack unless the player moved it. Blizzard's first pass can
-                -- leave it a little higher than its final spot.
-                local right = UIParent:GetWidth() - RightBarWidth() - 10
-                local lift = bag.y - bag.h - (CONTAINER_OFFSET_Y or 85)
-                if bag.key ~= "bag0" or math.abs(bag.x - right) > 2 or math.abs(lift) > 24 then design = nil end
-            end
-        end
         PinBags(positions, bags, key)
         UpdateGlue(positions, bags)
         local group = {}
@@ -1530,25 +1519,50 @@ local function CreatePanel()
                 table.insert(group, {key = bagKey, x = x, y = y, w = w, h = h, ratio = value / scale})
             end
         end
+        -- Layouts go by bag order, which closed bags added last would upset.
+        table.sort(group, function(a, b) return a.key < b.key end)
         local width, height, result = UIParent:GetWidth(), UIParent:GetHeight() - 28, nil
-        local function Design(resize)
+        local function Design(name, resize)
             local sized = {}
             for index, bag in ipairs(group) do
                 local ratio = resize and bag.ratio or 1
                 sized[index] = {key = bag.key, x = bag.x, y = bag.y, w = bag.w * ratio, h = bag.h * ratio}
             end
-            return ForeverBagMoverLayout.Design(sized, design, spacing, width, height,
+            return ForeverBagMoverLayout.Design(sized, name, spacing, width, height,
                 RightBarWidth() + 10, CONTAINER_OFFSET_Y or 85)
         end
-        if design and designChoice then
-            -- Bags dragged since the layout was picked are not put back.
-            local current = Design(false)
+        -- The layout the bags are in, if any: the one picked, Blizzard's own
+        -- stack, or one saved earlier. Any bag moved since means none.
+        local design
+        if not key and not UsingCombinedBags() then
+            local stacked = true
             for _, bag in ipairs(group) do
-                local spot = current and current[bag.key]
-                if not spot or math.abs(spot.x - bag.x) > 1 or math.abs(spot.y - bag.y) > 1 then design = nil break end
+                if HasPosition(draftPositions[bag.key]) then
+                    -- Reset gives the backpack a position, but it still starts
+                    -- the stack unless the player moved it. Blizzard's first
+                    -- pass can leave it a little higher than its final spot.
+                    local right = width - RightBarWidth() - 10
+                    local lift = bag.y - bag.h - (CONTAINER_OFFSET_Y or 85)
+                    if bag.key ~= "bag0" or math.abs(bag.x - right) > 2 or math.abs(lift) > 24 then stacked = false end
+                end
+            end
+            local function InUse(name)
+                local spots = Design(name, false)
+                for _, bag in ipairs(group) do
+                    local spot = spots and spots[bag.key]
+                    if not spot or math.abs(spot.x - bag.x) > 1 or math.abs(spot.y - bag.y) > 1 then return false end
+                end
+                return true
+            end
+            if designChoice and InUse(designChoice) then design = designChoice
+            elseif stacked then design = "Classic Stack"
+            else
+                for _, name in ipairs(ForeverBagMoverLayout.Designs) do
+                    if not design and InUse(name) then design = name end
+                end
             end
         end
-        if design then result = Design(true) end
+        if design then result = Design(design, true) end
         result = result or ForeverBagMoverLayout.Resize(group, width, height)
         if not result then return false end
         local anchor
