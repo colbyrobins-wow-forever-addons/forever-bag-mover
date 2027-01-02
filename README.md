@@ -101,7 +101,9 @@ character, works in combat, and `/fbm` still opens the panel while it is hidden.
   resize it smoothly from 50% to 150%. Each bag slot and the combined bag retain
   their own scale. Done saves; Cancel restores. Presets hold positions only.
 - **Size:** Pick one bag or **All bags**, type a number from 50 to 150, and press
-  Enter or click **Set**. All bags includes closed ones. Bags close
+  Enter or click **Set**. All bags
+  includes closed ones, except a placed bag not opened yet this session; a chat
+  message names it. Bags close
   together keep their gaps and stay lined up; bags elsewhere stay where they are
   unless something grows into them. The box is empty when the open bags have different sizes, and follows corner drags.
 - **Gap:** Slide spacing from 0 to 24 UI pixels in steps of 4 (default 8).

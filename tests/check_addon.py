@@ -755,6 +755,18 @@ def main() -> None:
         grip.scripts.OnUpdate()
         assert(box:GetText() == tostring(ContainerFrame1.scale * 100) and box:GetText() ~= '90')
         grip.scripts.OnDragStop()
+        -- Closing the chosen bag must not send its size to every bag.
+        for _, synced in ipairs({false, true}) do
+            Pick('Bag 3')
+            box:SetText('60')
+            box.scripts.OnTextChanged(box, true)
+            if synced then ContainerFrame2:Hide() else ContainerFrame2.shown = false end
+            box.scripts.OnEnterPressed(box)
+            assert(ContainerFrame1.scale ~= 0.6, 'The other bags keep their size')
+            assert(ForeverBagMoverSize.text == 'All bags')
+            ContainerFrame2:Show()
+            assert(ContainerFrame2.scale ~= 0.6)
+        end
         -- A number typed before a later drag or layout change is dropped.
         box:SetText('60')
         box.scripts.OnTextChanged(box, true)
@@ -785,6 +797,25 @@ def main() -> None:
         assert(ContainerFrame1.scale == 0.8, 'No size changes in combat')
         combat = false
         ForeverBagMoverCancel.scripts.OnClick()
+        -- A placed bag never opened this session has no known size: leave it alone.
+        local placed = ForeverBagMoverDB.positions
+        placed.bag4 = {x = 500, y = 900}
+        for _, open in ipairs({true, false}) do
+            SlashCmdList.FOREVERBAGMOVER('')
+            if not open then ContainerFrame1:Hide() ContainerFrame2:Hide() end
+            said = nil
+            Type('120')
+            assert(said:find('Bag 4', 1, true) and not said:find('Backpack', 1, true), 'It says which bag was left out')
+            ForeverBagMoverDone.scripts.OnClick()
+            local saved = ForeverBagMoverDB
+            assert(saved.scales.bag4 == 80 and saved.scales.bag0 == 120, 'Only that bag keeps its size')
+            assert(saved.positions.bag4.x == 500 and saved.positions.bag4.y == 900, 'And its spot')
+            ContainerFrame1:Show()
+            ContainerFrame2:Show()
+            scales = saved.scales
+            scales.bag0, scales.bag1, scales.bag3 = 80, 80, 80
+        end
+        ForeverBagMoverDB.positions.bag4 = nil
         DEFAULT_CHAT_FRAME.AddMessage = addMessage
         -- Later checks expect these sizes.
         for key in pairs(scales) do scales[key] = nil end

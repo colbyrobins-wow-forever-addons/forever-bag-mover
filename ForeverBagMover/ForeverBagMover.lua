@@ -1500,17 +1500,16 @@ local function CreatePanel()
             end
         end
         -- Closed bags with a saved spot move along, so they fit when reopened.
-        local seen, shownWidth, shownHeight = {}, 0, 0
-        for _, bag in ipairs(bags) do
-            seen[bag.key] = true
-            local size = knownSizes[bag.key]
-            shownWidth, shownHeight = shownWidth + size.w / #bags, shownHeight + size.h / #bags
-        end
+        -- One not opened this session has no known size, so it is left alone.
+        local seen, skipped, skippedNames = {}, {}, {}
+        for _, bag in ipairs(bags) do seen[bag.key] = true end
         for _, bagKey in ipairs(key and {} or StyleKeys()) do
             local position = positions[bagKey]
-            if not seen[bagKey] and HasPosition(position) then
-                -- A bag not opened this session gets the average size.
-                local size, scale = knownSizes[bagKey] or {w = shownWidth, h = shownHeight}, BagScale(bagKey)
+            local size, scale = knownSizes[bagKey], BagScale(bagKey)
+            if not seen[bagKey] and HasPosition(position) and not size then
+                skipped[bagKey] = true
+                table.insert(skippedNames, BagLabel(bagKey))
+            elseif not seen[bagKey] and HasPosition(position) then
                 local w, h = size.w * scale / 100, size.h * scale / 100
                 local x, y = position.x, position.y
                 local beside = bagKey ~= "combined" and position.glue and CombinedRect()
@@ -1585,13 +1584,20 @@ local function CreatePanel()
             positions[bagKey] = position
         end
         local scales = DraftScales()
-        for _, bagKey in ipairs(key and {key} or StyleKeys()) do scales[bagKey] = value end
+        for _, bagKey in ipairs(key and {key} or StyleKeys()) do
+            -- Keeps its size even where that was only the shared default.
+            scales[bagKey] = skipped[bagKey] and BagScale(bagKey) or value
+        end
         draftPositions = positions
         Refresh()
         UpdateGlue(draftPositions, VisibleBags())
         Refresh()
         LayoutChanged()
         SyncPanel()
+        if #skippedNames > 0 then
+            Message("Not resized, because it is closed and has not been opened yet: " .. table.concat(skippedNames, ", ")
+                .. ". Open it and click Set again to include it.")
+        end
         return true
     end
     local function SizeKeys()
@@ -1609,6 +1615,13 @@ local function CreatePanel()
             if key == sizeKey then return key end
         end
     end
+    -- Once the chosen bag closes, a number typed for it must not reach all bags.
+    table.insert(syncs, function()
+        if sizeKey and not SizeKey() then
+            sizeKey = nil
+            SyncSize(true)
+        end
+    end)
     AddPicker("ForeverBagMoverSize", -138, 144,
         function()
             local names = {"All bags"}
@@ -1652,6 +1665,12 @@ local function CreatePanel()
     -- Returns false if the typed size was refused.
     local function ApplySize()
         if not draftPositions or InCombatLockdown() then StopTyping() return false end
+        if sizeKey and not SizeKey() then
+            Message("That bag is closed. Nothing was resized.")
+            StopTyping()
+            SyncPanel()
+            return false
+        end
         local value = tonumber(sizeBox:GetText():match("^%s*(%d+)%s*%%?%s*$"))
         local applied = value and value >= 50 and value <= 150
         if not applied then

@@ -193,7 +193,8 @@ After the user accepts in-game results and requests release preparation:
   gaps and shared edges. Groups that grow into each other are merged. A size that
   cannot fit is refused.
 - Closed bags with a saved spot are sized and moved too, using the size last seen
-  this session, or the average of the open bags.
+  this session. One not opened yet is left alone, and a message names it.
+- Sizing only a glued bag keeps its side facing the combined bag in place.
 - Sizing one bag can cover its neighbor, as with a corner drag.
 - In-game test pending.
 
