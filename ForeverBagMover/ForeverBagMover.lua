@@ -1563,16 +1563,20 @@ local function CreatePanel()
             end
         end
         if design then result = Design(design, true) end
+        local anchor = key and key ~= "combined" and group[1] and positions[key].glue and CombinedRect()
+        if anchor then
+            local x, y = ForeverBagMoverLayout.ResizeGlued(group[1], anchor, positions[key].glue, group[1].ratio)
+            result = {[key] = {x = x, y = y}}
+        end
         result = result or ForeverBagMoverLayout.Resize(group, width, height)
         if not result then return false end
-        local anchor
         for _, bag in ipairs(group) do
             if bag.key == "combined" then
                 anchor = {x = result.combined.x, y = result.combined.y, w = bag.w * bag.ratio, h = bag.h * bag.ratio}
             end
         end
         for bagKey, position in pairs(result) do
-            -- Resized together with the combined bag, a glued bag stays on its side.
+            -- A glued bag stays glued on its side of the combined bag.
             local glue = anchor and bagKey ~= "combined" and positions[bagKey].glue
             if glue then
                 local x, y = ForeverBagMoverLayout.GluedPosition({h = glue.h, v = glue.v, dx = 0, dy = 0}, anchor)

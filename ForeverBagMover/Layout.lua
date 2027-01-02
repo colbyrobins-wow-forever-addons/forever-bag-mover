@@ -19,6 +19,19 @@ function ForeverBagMoverLayout.Translate(bags, dx, dy, width, height)
     return result
 end
 
+-- Where a bag glued to `anchor` goes when only its own size changes: the side
+-- facing the anchor stays put, and so does the edge it is lined up by.
+function ForeverBagMoverLayout.ResizeGlued(bag, anchor, glue, ratio)
+    local w, h = bag.w * ratio, bag.h * ratio
+    local left, bottom = bag.x - bag.w, bag.y - bag.h
+    local keepLeft, keepBottom = glue.h == "left", glue.v == "bottom"
+    if left >= anchor.x - 1 then keepLeft = true
+    elseif bag.x <= anchor.x - anchor.w + 1 then keepLeft = false end
+    if bottom >= anchor.y - 1 then keepBottom = true
+    elseif bag.y <= anchor.y - anchor.h + 1 then keepBottom = false end
+    return keepLeft and left + w or bag.x, keepBottom and bottom + h or bag.y
+end
+
 -- Resizes bags along one axis. Each span has `low`, `high`, and a `ratio`; the
 -- result has their new edges. The order of all edges is kept, so bags beside
 -- each other stay that way, and so are gaps no bag reaches across, up to `cap`.

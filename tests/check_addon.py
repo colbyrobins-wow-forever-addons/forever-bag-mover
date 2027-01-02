@@ -1687,6 +1687,36 @@ def check_glue_and_keyring() -> None:
             ForeverBagMoverDB.scales = {}
         end
 
+        -- Sizing only a glued bag keeps it beside the combined bag, on any side.
+        local function PickSize(label)
+            for _, entry in ipairs(ForeverBagMoverSize.menuEntries) do
+                if entry.text == label then entry.choose() return end
+            end
+            error('No such bag: ' .. label)
+        end
+        for _, case in ipairs({{1300, 600, 'right', 'top', 0, 208}, {1300, 800, 'right', 'top', 0, 208},
+            {1300, 600, 'left', 'bottom', -8, 200}, {1300, 1000, 'left', 'top', -8, 0},
+            {700, 700, 'left', 'bottom', -8, 200}, {700, 700, 'right', 'bottom', 208, 200}}) do
+            for _, size in ipairs({60, 120}) do
+                LoadWith({combined = {x = case[1], y = case[2]},
+                    ['combined-bag5'] = {x = 0, y = 0, glue = {h = case[3], v = case[4], dx = case[5], dy = case[6]}}})
+                ContainerFrame2:Hide()
+                SlashCmdList.FOREVERBAGMOVER('')
+                PickSize('Reagent bag')
+                ForeverBagMoverSizeBox:SetText(tostring(size))
+                ForeverBagMoverSetSize.scripts.OnClick()
+                SlashCmdList.FOREVERBAGMOVER('done')
+                local scale, spot, big = ContainerFrame1.scale, ContainerFrame1.point, ContainerFrameCombinedBags
+                assert(scale == size / 100 and big.scale == 1, 'Only the reagent bag changes')
+                local small = {x = spot[4] * scale, y = spot[5] * scale, w = 200 * scale, h = 200 * scale}
+                local window = {x = big.point[4], y = big.point[5], w = big.width, h = big.height}
+                assert(ForeverBagMoverDB.positions['combined-bag5'].glue, 'It stays glued')
+                assert(geometry.Touching(small, window, 12) and not geometry.Overlaps(small, window), 'And stays beside the window')
+                ForeverBagMoverDB.scales = {}
+                ContainerFrame2:Show()
+            end
+        end
+
         -- A glued bag pushed over the combined bag by the screen edge moves to a
         -- free side, and returns when there is room again.
         LoadWith({combined = {x = 1300, y = 700},
