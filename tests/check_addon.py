@@ -686,6 +686,90 @@ def main() -> None:
         ForeverBagMoverCancel.scripts.OnClick()
     """)
     runtime.execute("""
+        -- Typed sizes.
+        local geometry = ForeverBagMoverLayout
+        local pair = {{key = 'a', x = 1900, y = 300, w = 200, h = 200, ratio = 1.5},
+            {key = 'b', x = 1900, y = 508, w = 200, h = 200, ratio = 1.5}}
+        local sized = geometry.Resize(pair, 1920, 1052)
+        assert(sized.a.x == 1900 and sized.a.y == 400, 'Bags at the lower right keep that corner')
+        assert(sized.b.x == 1900 and sized.b.y - 300 == sized.a.y + 12, 'They do not overlap')
+        pair[1].ratio = 0.5
+        sized = geometry.Resize(pair, 1920, 1052)
+        assert(sized.b.y - 300 >= sized.a.y, 'Different old sizes do not overlap either')
+        pair[1].ratio, pair[2].ratio = 3, 3
+        assert(geometry.Resize(pair, 1920, 1052) == nil, 'Refuse what cannot fit')
+
+        local box, said = ForeverBagMoverSizeBox
+        local addMessage = DEFAULT_CHAT_FRAME.AddMessage
+        DEFAULT_CHAT_FRAME.AddMessage = function(_, text) said = text end
+        local function Type(text)
+            box.scripts.OnEditFocusGained(box)
+            box:SetText(text)
+            box.scripts.OnEnterPressed(box)
+        end
+        local function Pick(label)
+            for _ = 1, 10 do
+                if ForeverBagMoverSize.text == label then return end
+                ForeverBagMoverSize.scripts.OnClick(ForeverBagMoverSize, 'LeftButton')
+            end
+            error('No such bag: ' .. label)
+        end
+        SlashCmdList.FOREVERBAGMOVER('')
+        Pick('All bags')
+        assert(box:GetText() == '', 'Mixed sizes show no number')
+        Pick('Backpack')
+        assert(box:GetText() == '150')
+        Type('85')
+        assert(ContainerFrame1.scale == 0.85 and ContainerFrame2.scale == 1, 'Only the chosen bag changes')
+        assert(ForeverBagMoverDB.scales.bag0 == 150, 'It is a preview')
+        for _, bad in ipairs({'49', '151', 'abc', '', '80.5', '-80'}) do
+            said = nil
+            Type(bad)
+            assert(ContainerFrame1.scale == 0.85 and said:find('50 to 150', 1, true), 'Refused: ' .. bad)
+            assert(box:GetText() == '85', 'The box goes back to the real size')
+        end
+        ForeverBagMoverCancel.scripts.OnClick()
+        assert(ContainerFrame1.scale == 1.5, 'Cancel undoes it')
+        SlashCmdList.FOREVERBAGMOVER('')
+        assert(ForeverBagMoverSize.text == 'All bags', 'The panel opens on all bags')
+        box:SetText(' 90% ')
+        ForeverBagMoverSetSize.scripts.OnClick()
+        assert(ContainerFrame1.scale == 0.9 and ContainerFrame2.scale == 0.9 and box:GetText() == '90')
+        -- The number follows a corner drag.
+        local grip = frames[4].resize
+        cursorX, cursorY = 800, 200
+        grip.scripts.OnDragStart()
+        assert(ForeverBagMoverSize.text == 'Backpack')
+        cursorX, cursorY = 840, 140
+        grip.scripts.OnUpdate()
+        assert(box:GetText() == tostring(ContainerFrame1.scale * 100) and box:GetText() ~= '90')
+        grip.scripts.OnDragStop()
+        -- A number still being typed is not lost on Done.
+        Pick('All bags')
+        box.scripts.OnEditFocusGained(box)
+        box:SetText('20')
+        ForeverBagMoverDone.scripts.OnClick()
+        assert(ForeverBagMoverArrangePanel:IsShown(), 'Done waits for a valid number')
+        box.scripts.OnEditFocusGained(box)
+        box:SetText('80')
+        ForeverBagMoverDone.scripts.OnClick()
+        assert(not ForeverBagMoverArrangePanel:IsShown())
+        local scales = ForeverBagMoverDB.scales
+        assert(scales.bag0 == 80 and scales.bag4 == 80 and scales.keyring == 80, 'Closed bags are included')
+        assert(scales.combined == nil and scales['combined-bag5'] == nil, 'The other bag style is not')
+        SlashCmdList.FOREVERBAGMOVER('')
+        combat = true
+        Type('100')
+        assert(ContainerFrame1.scale == 0.8, 'No size changes in combat')
+        combat = false
+        ForeverBagMoverCancel.scripts.OnClick()
+        DEFAULT_CHAT_FRAME.AddMessage = addMessage
+        -- Later checks expect these sizes.
+        for key in pairs(scales) do scales[key] = nil end
+        scales.bag0 = 150
+        frames[3].scripts.OnEvent(frames[3], 'BAG_UPDATE_DELAYED')
+    """)
+    runtime.execute("""
         -- Free move: drag any time outside arrange mode; drops save directly.
         local handle = frames[4]
         local events = frames[3]
@@ -1556,6 +1640,31 @@ def check_glue_and_keyring() -> None:
         assert(ForeverBagMoverSharedDB.presets.Fresh.positions['combined-keyring'] == nil)
         ForeverBagMoverDB.scales = {}
 
+        local geometry = ForeverBagMoverLayout
+        -- Typing one size for every bag keeps glued bags glued and clear.
+        for _, glued in ipairs({true, false}) do
+            LoadWith({combined = {x = 1300, y = 700}, ['combined-bag5'] = glued
+                and {x = 1300, y = 908, glue = {h = 'right', v = 'top', dx = 0, dy = 208}} or nil})
+            SlashCmdList.FOREVERBAGMOVER('')
+            for _, size in ipairs({'50', '130', '100'}) do
+                ForeverBagMoverSizeBox:SetText(size)
+                ForeverBagMoverSetSize.scripts.OnClick()
+                local scale = tonumber(size) / 100
+                local function Rect(bag)
+                    assert(bag.scale == scale, 'Every bag gets the size')
+                    return {x = bag.point[4] * scale, y = bag.point[5] * scale, w = bag.width * scale, h = bag.height * scale}
+                end
+                local combined, reagent, ring = Rect(ContainerFrameCombinedBags), Rect(ContainerFrame1), Rect(ContainerFrame2)
+                assert(not geometry.Overlaps(combined, reagent) and not geometry.Overlaps(combined, ring)
+                    and not geometry.Overlaps(reagent, ring), 'Nothing overlaps at ' .. size)
+            end
+            SlashCmdList.FOREVERBAGMOVER('done')
+            local reagent = ForeverBagMoverDB.positions['combined-bag5']
+            if glued then assert(reagent.glue and reagent.glue.v == 'top', 'The reagent bag stays glued')
+            else assert(reagent == nil, 'A following bag keeps following') end
+            ForeverBagMoverDB.scales = {}
+        end
+
         -- A glued bag pushed over the combined bag by the screen edge moves to a
         -- free side, and returns when there is room again.
         LoadWith({combined = {x = 1300, y = 700},
@@ -1897,6 +2006,71 @@ def check_glue_and_keyring() -> None:
         top.scripts.OnDragStart(top)
         top.scripts.OnDragStop(top)
         assert(column[1]:GetTop() == before and column[0]:GetTop() == 390, 'A column that fits stays put')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+
+        -- Typed sizes for every bag: the default stack wraps into columns with
+        -- its gaps intact, and a moved layout never overlaps or leaves the screen.
+        local function Rects(size)
+            local rects = {}
+            for id = 0, 4 do
+                local bag = column[id]
+                assert(bag.scale == size / 100, 'Every bag gets the size')
+                rects[id + 1] = {x = bag.point[4] * bag.scale, y = bag.point[5] * bag.scale,
+                    w = bag.width * bag.scale, h = bag.height * bag.scale}
+            end
+            for i, a in ipairs(rects) do
+                assert(a.x <= 1920.01 and a.x - a.w >= -0.01 and a.y <= 1052.01 and a.y - a.h >= -0.01, 'On screen at ' .. size)
+                for j = i + 1, 5 do
+                    local b = rects[j]
+                    assert(a.x - a.w >= b.x - 0.01 or b.x - b.w >= a.x - 0.01
+                        or a.y - a.h >= b.y - 0.01 or b.y - b.h >= a.y - 0.01, 'No overlap at ' .. size)
+                end
+            end
+            return rects
+        end
+        local function Size(size)
+            ForeverBagMoverSizeBox:SetText(tostring(size))
+            ForeverBagMoverSetSize.scripts.OnClick()
+        end
+        column[3].height = 260
+        for _, start in ipairs({'default', 'reset'}) do
+            for _, size in ipairs({50, 80, 110, 150}) do
+                ForeverBagMoverDB.positions = {}
+                UpdateContainerFrameAnchors()
+                SlashCmdList.FOREVERBAGMOVER('')
+                if start == 'reset' then SlashCmdList.FOREVERBAGMOVER('reset') end
+                Size(size)
+                local rects = Rects(size)
+                assert(math.abs(rects[2].y - rects[2].h - rects[1].y - 8) < 0.01, 'The gap stays 8 at ' .. size)
+                SlashCmdList.FOREVERBAGMOVER('cancel')
+            end
+        end
+        -- A layout the player made keeps its shape.
+        ForeverBagMoverDB.positions = {bag0 = {x = 700, y = 900}, bag1 = {x = 900, y = 900}, bag2 = {x = 700, y = 580},
+            bag3 = {x = 900, y = 580}, bag4 = {x = 1100, y = 900}}
+        ForeverBagMoverDB.scales = {bag1 = 60}
+        SlashCmdList.FOREVERBAGMOVER('')
+        for _, size in ipairs({50, 120, 100}) do
+            Size(size)
+            local rects = Rects(size)
+            assert(math.abs(rects[1].x - rects[3].x) < 0.01 and math.abs(rects[2].x - rects[4].x) < 0.01, 'Columns stay aligned')
+        end
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        ForeverBagMoverDB.scales = {}
+        -- A ready-made layout is laid out again, unless a bag was moved since.
+        SlashCmdList.FOREVERBAGMOVER('')
+        ForeverBagMoverDesign.menuEntries[2].choose()
+        Size(70)
+        local rects = Rects(70)
+        for id = 2, 5 do
+            assert(math.abs(rects[id - 1].x - rects[id - 1].w - rects[id].x - 8) < 0.01, 'Bottom Row keeps its gap')
+        end
+        altDown = true
+        Drag(Handle(column[4]), 400, 900)
+        altDown = false
+        Size(75)
+        rects = Rects(75)
+        assert(rects[5].y > 800, 'The dragged bag is not put back in the row')
         SlashCmdList.FOREVERBAGMOVER('cancel')
     ''')
 

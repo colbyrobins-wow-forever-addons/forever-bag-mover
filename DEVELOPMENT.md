@@ -183,6 +183,17 @@ After the user accepts in-game results and requests release preparation:
 
 ## Current work — 2026-12-28
 
+### Typed bag size (issue #8)
+
+- Requested by a player on CurseForge. The panel has a new Size row, so everything
+  below it moved down 28 pixels. The bag picker starts on All bags each time the
+  panel opens and switches to a bag when its corner is dragged.
+- Sizing every bag lays out Blizzard's stack or an unchanged ready-made layout
+  again. Other layouts scale by the largest ratio, so bags never overlap, but gaps
+  grow or shrink too. A size that cannot fit is refused.
+- Sizing one bag can cover its neighbor, as with a corner drag.
+- In-game test pending.
+
 ### Note for closed bags when saving a preset
 
 - Requested by the user. A preset holds only bags that are open or already

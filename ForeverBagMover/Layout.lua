@@ -19,6 +19,50 @@ function ForeverBagMoverLayout.Translate(bags, dx, dy, width, height)
     return result
 end
 
+-- How many pairs of bags line up by an edge.
+local function Shared(bags, edge)
+    local count = 0
+    for i, bag in ipairs(bags) do
+        for j = i + 1, #bags do
+            if math.abs(edge(bag) - edge(bags[j])) <= 1 then count = count + 1 end
+        end
+    end
+    return count
+end
+
+-- Positions for bags whose sizes change by their own `ratio`, or nil if they
+-- cannot fit. Distances grow with the largest ratio, so bags that were apart
+-- stay apart. Edges most bags share stay lined up, and the corner of the group
+-- nearest the screen's own corner stays put.
+function ForeverBagMoverLayout.Resize(bags, width, height)
+    local result, resized, factor = {}, {}, 0
+    if #bags == 0 then return result end
+    local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
+    for _, bag in ipairs(bags) do
+        factor = math.max(factor, bag.ratio)
+        left, right = math.min(left, bag.x - bag.w), math.max(right, bag.x)
+        bottom, top = math.min(bottom, bag.y - bag.h), math.max(top, bag.y)
+    end
+    local function Left(bag) return bag.x - bag.w end
+    local function Right(bag) return bag.x end
+    local function Bottom(bag) return bag.y - bag.h end
+    local function Top(bag) return bag.y end
+    local byLeft, byBottom = Shared(bags, Left) > Shared(bags, Right), Shared(bags, Bottom) > Shared(bags, Top)
+    local newLeft, newRight, newBottom, newTop = math.huge, -math.huge, math.huge, -math.huge
+    for index, bag in ipairs(bags) do
+        local w, h = bag.w * bag.ratio, bag.h * bag.ratio
+        local x = byLeft and Left(bag) * factor + w or Right(bag) * factor
+        local y = byBottom and Bottom(bag) * factor + h or Top(bag) * factor
+        resized[index] = {key = bag.key, x = x, y = y, w = w, h = h}
+        newLeft, newRight = math.min(newLeft, x - w), math.max(newRight, x)
+        newBottom, newTop = math.min(newBottom, y - h), math.max(newTop, y)
+    end
+    local dx = left + right > width and right - newRight or left - newLeft
+    local dy = bottom + top < height and bottom - newBottom or top - newTop
+    -- Translate also keeps the group on screen as a whole.
+    return ForeverBagMoverLayout.Translate(resized, dx, dy, width, height)
+end
+
 function ForeverBagMoverLayout.Arrange(bags, mode, gap, width, height)
     local columns = mode == "row" and #bags or (mode == "column" and 1 or math.ceil(math.sqrt(#bags)))
     local result = {}

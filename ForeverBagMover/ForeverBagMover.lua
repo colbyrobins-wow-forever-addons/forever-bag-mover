@@ -17,8 +17,12 @@ local BeginArrange
 local FinishArrange
 -- The ready-made layout last picked for this draft, if it is still in use.
 local designChoice
+-- The bag whose size the panel shows, or nil for all bags.
+local sizeKey
 -- Shows the current settings in the panel; does nothing until it is created.
 local SyncPanel = function() end
+-- Shows only the bag size, which changes many times during a corner drag.
+local SyncSize = function() end
 -- Shows which preset the bags match after the draft layout changed; also does
 -- nothing until the panel is created. Pass true when opening the panel to drop
 -- an earlier pick.
@@ -218,6 +222,35 @@ end
 local function BagScale(key)
     local overrides = draftScales or ForeverBagMoverDB.scales
     return overrides[key] or draftScale or ForeverBagMoverDB.scale
+end
+
+local function DraftScales()
+    if not draftScales then
+        draftScales = {}
+        for key, value in pairs(ForeverBagMoverDB.scales) do draftScales[key] = value end
+    end
+    return draftScales
+end
+
+-- Every bag of the style in use, open or not.
+local function StyleKeys()
+    if UsingCombinedBags() then
+        local prefix = ForeverBagMoverLayout.CombinedPrefix
+        return {"combined", prefix .. "bag5", COMBINED_KEYRING}
+    end
+    local keys = {}
+    for id = 0, (NUM_TOTAL_BAG_FRAMES or 5) do table.insert(keys, "bag" .. id) end
+    table.insert(keys, "keyring")
+    return keys
+end
+
+local function BagLabel(key)
+    if key == "combined" then return "Combined bag" end
+    key = key:gsub("^combined%-", "")
+    if key == "keyring" then return "Key ring" end
+    if key == "bag0" then return "Backpack" end
+    if key == "bag5" then return "Reagent bag" end
+    return "Bag " .. key:match("%d+")
 end
 
 -- True when a bag moves with the combined bag: glued, or not yet placed.
@@ -697,10 +730,9 @@ local function Attach(frame)
         PinBags(draftPositions, VisibleBags(), key)
         for other in pairs(handles) do ApplyPosition(other) end
         UpdateGlue(draftPositions, VisibleBags())
-        if not draftScales then
-            draftScales = {}
-            for bagKey, value in pairs(ForeverBagMoverDB.scales) do draftScales[bagKey] = value end
-        end
+        DraftScales()
+        sizeKey = not moveGroup and key or nil
+        SyncPanel()
         local ratio = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local x, y = GetCursorPosition()
         local left, top = frame:GetRight() * ratio - frame:GetWidth() * ratio, frame:GetTop() * ratio
@@ -745,6 +777,7 @@ local function Attach(frame)
                 draftPositions[bag.key] = {x = newLeft + newWidth, y = newTop}
             end
         end
+        SyncSize()
         Refresh()
     end)
     grip:Hide()
@@ -1208,7 +1241,7 @@ local function CreatePanelFrame()
     -- Blizzard's titled window, or a plain one on clients without the template.
     local framed, window = pcall(CreateFrame, "Frame", PANEL_NAME, UIParent, "BasicFrameTemplateWithInset")
     panel = framed and window or CreateFrame("Frame", PANEL_NAME, UIParent)
-    panel:SetSize(380, 384)
+    panel:SetSize(380, 412)
     panel:SetFrameStrata("DIALOG")
     -- The bags' drag bars and padlocks share this strata; stay above them.
     panel:SetFrameLevel(500)
@@ -1440,7 +1473,152 @@ local function CreatePanel()
         StopAllDragging()
         moveGroup = checked
     end)
-    Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -134)
+    Text("Size", 16, -138)
+    -- Previews a size for one bag, or for every bag of this style when key is nil.
+    -- Returns false, changing nothing, if the open bags would not fit.
+    -- Blizzard's own stack and ready-made layouts are laid out again at the new
+    -- size, which keeps their gaps; other layouts grow or shrink as a whole.
+    local function SetBagSize(key, value)
+        StopAllDragging()
+        local bags = VisibleBags()
+        local positions = CopyPositions(draftPositions)
+        local design = not key and not UsingCombinedBags() and (designChoice or "Classic Stack")
+        for _, bag in ipairs(bags) do
+            -- Reset gives the backpack a position, but it still starts the stack.
+            if not designChoice and bag.key ~= "bag0" and HasPosition(positions[bag.key]) then design = nil end
+        end
+        PinBags(positions, bags, key)
+        UpdateGlue(positions, bags)
+        local group = {}
+        for _, bag in ipairs(bags) do
+            local position = positions[bag.key]
+            -- Bags that follow the combined bag find their own spot.
+            if (not key or bag.key == key) and HasPosition(position) then
+                local x, y = Clamp(position.x, position.y, bag.w, bag.h)
+                table.insert(group, {key = bag.key, x = x, y = y, w = bag.w, h = bag.h, ratio = value / BagScale(bag.key)})
+            end
+        end
+        local width, height, result = UIParent:GetWidth(), UIParent:GetHeight() - 28, nil
+        local function Design(resize)
+            local sized = {}
+            for index, bag in ipairs(group) do
+                local ratio = resize and bag.ratio or 1
+                sized[index] = {key = bag.key, x = bag.x, y = bag.y, w = bag.w * ratio, h = bag.h * ratio}
+            end
+            return ForeverBagMoverLayout.Design(sized, design, spacing, width, height,
+                RightBarWidth() + 10, CONTAINER_OFFSET_Y or 85)
+        end
+        if design and designChoice then
+            -- Bags dragged since the layout was picked are not put back.
+            local current = Design(false)
+            for _, bag in ipairs(group) do
+                local spot = current and current[bag.key]
+                if not spot or math.abs(spot.x - bag.x) > 1 or math.abs(spot.y - bag.y) > 1 then design = nil break end
+            end
+        end
+        if design then result = Design(true) end
+        result = result or ForeverBagMoverLayout.Resize(group, width, height)
+        if not result then return false end
+        local anchor
+        for _, bag in ipairs(group) do
+            if bag.key == "combined" then
+                anchor = {x = result.combined.x, y = result.combined.y, w = bag.w * bag.ratio, h = bag.h * bag.ratio}
+            end
+        end
+        for bagKey, position in pairs(result) do
+            -- Resized together with the combined bag, a glued bag stays on its side.
+            local glue = anchor and bagKey ~= "combined" and positions[bagKey].glue
+            if glue then
+                local x, y = ForeverBagMoverLayout.GluedPosition({h = glue.h, v = glue.v, dx = 0, dy = 0}, anchor)
+                position.glue = {h = glue.h, v = glue.v, dx = position.x - x, dy = position.y - y}
+            end
+            positions[bagKey] = position
+        end
+        local scales = DraftScales()
+        for _, bagKey in ipairs(key and {key} or StyleKeys()) do scales[bagKey] = value end
+        draftPositions = positions
+        Refresh()
+        UpdateGlue(draftPositions, VisibleBags())
+        Refresh()
+        LayoutChanged()
+        SyncPanel()
+        return true
+    end
+    local function SizeKeys()
+        local open = {}
+        for _, bag in ipairs(VisibleBags()) do open[bag.key] = true end
+        local keys = {}
+        for _, key in ipairs(StyleKeys()) do
+            if open[key] then table.insert(keys, key) end
+        end
+        return keys
+    end
+    -- A bag that was closed, or belongs to the other style, is no longer chosen.
+    local function SizeKey()
+        for _, key in ipairs(SizeKeys()) do
+            if key == sizeKey then return key end
+        end
+    end
+    AddPicker("ForeverBagMoverSize", -138, 144,
+        function()
+            local names = {"All bags"}
+            for _, key in ipairs(SizeKeys()) do table.insert(names, BagLabel(key)) end
+            return names
+        end, "All bags", "All bags",
+        function() return SizeKey() and BagLabel(SizeKey()) or "All bags" end,
+        function(name)
+            sizeKey = nil
+            for _, key in ipairs(SizeKeys()) do
+                if BagLabel(key) == name then sizeKey = key end
+            end
+            SyncSize(true)
+        end)
+    local sizeBox = CreateFrame("EditBox", "ForeverBagMoverSizeBox", panel, "InputBoxTemplate")
+    sizeBox:SetSize(36, 22)
+    sizeBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 242, -138)
+    sizeBox:SetAutoFocus(false)
+    sizeBox:SetMaxLetters(5)
+    Text("%", 282, -138)
+    local typing = false
+    -- Leaves a number being typed alone, unless told to replace it. All bags
+    -- show a number only when every open bag has that size.
+    SyncSize = function(replace)
+        if typing and not replace then return end
+        local size
+        local key = SizeKey()
+        for _, bagKey in ipairs(key and {key} or SizeKeys()) do
+            local value = BagScale(bagKey)
+            if size and size ~= value then size = nil break end
+            size = value
+        end
+        sizeBox:SetText(size and tostring(size) or "")
+    end
+    table.insert(syncs, function() SyncSize() end)
+    local function StopTyping()
+        typing = false
+        sizeBox:ClearFocus()
+        SyncSize(true)
+    end
+    -- Returns false if the typed size was refused.
+    local function ApplySize()
+        if not draftPositions or InCombatLockdown() then StopTyping() return false end
+        local value = tonumber(sizeBox:GetText():match("^%s*(%d+)%s*%%?%s*$"))
+        local applied = value and value >= 50 and value <= 150
+        if not applied then
+            Message("Enter a bag size from 50 to 150.")
+        else
+            applied = SetBagSize(SizeKey(), value)
+            if not applied then Message("Bags that size will not fit on screen. Try a smaller size or another layout.") end
+        end
+        StopTyping()
+        return applied
+    end
+    sizeBox:SetScript("OnEditFocusGained", function() typing = true end)
+    sizeBox:SetScript("OnEditFocusLost", function() typing = false end)
+    sizeBox:SetScript("OnEnterPressed", ApplySize)
+    sizeBox:SetScript("OnEscapePressed", StopTyping)
+    AddButton("ForeverBagMoverSetSize", "Set", 300, -138, 64, ApplySize)
+    Text("Drag a bag corner to resize. Hold Alt to bypass snapping.", 16, -162)
 
     local presetChoice, characterChoice
     -- The bag style a preset needs, if that is not the one in use.
@@ -1500,16 +1678,16 @@ local function CreatePanel()
         LayoutChanged()
         Message("Layout preview loaded. Choose Done to keep it or Cancel to restore.")
     end
-    local presetNote = Heading("Saved layouts", "", -160)
+    local presetNote = Heading("Saved layouts", "", -188)
     local function SyncPresetNote()
         local other = presetChoice and OtherStyle(ForeverBagMoverSharedDB.presets[presetChoice])
         presetNote:SetText(other and "|cffff5050This preset is for " .. other .. "|r"
             or "Presets are shared and save immediately")
     end
     table.insert(syncs, SyncPresetNote)
-    Text("Preset", 16, -186)
+    Text("Preset", 16, -214)
     local nameBox = CreateFrame("EditBox", "ForeverBagMoverPresetName", panel, "InputBoxTemplate")
-    AddPicker("ForeverBagMoverPresetSelect", -186, 144,
+    AddPicker("ForeverBagMoverPresetSelect", -214, 144,
         function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.presets) end,
         "Choose a preset", "No saved presets",
         function() return presetChoice end,
@@ -1517,7 +1695,7 @@ local function CreatePanel()
             presetChoice = name
             SyncPresetNote()
         end)
-    AddButton("ForeverBagMoverLoadPreset", "Load", 232, -186, 60, function()
+    AddButton("ForeverBagMoverLoadPreset", "Load", 232, -214, 60, function()
         if not presetChoice then Message("Choose a preset to load first.") return end
         local other = OtherStyle(ForeverBagMoverSharedDB.presets[presetChoice])
         if other then
@@ -1530,7 +1708,7 @@ local function CreatePanel()
     -- Deleting cannot be undone, so it takes a second click. Moving off the
     -- button calls it off, and an accidental double-click does not count.
     local confirming, askedAt
-    local deleteButton = AddButton("ForeverBagMoverDeletePreset", "Delete", 296, -186, 68, function(self)
+    local deleteButton = AddButton("ForeverBagMoverDeletePreset", "Delete", 296, -214, 68, function(self)
         if not presetChoice then Message("Choose a preset to delete first.") return end
         if confirming ~= presetChoice then
             confirming, askedAt = presetChoice, GetTime()
@@ -1552,9 +1730,9 @@ local function CreatePanel()
     deleteButton:SetScript("OnLeave", StopConfirming)
     deleteButton:SetScript("OnHide", StopConfirming)
     table.insert(syncs, StopConfirming)
-    Text("Save as", 16, -214)
+    Text("Save as", 16, -242)
     nameBox:SetSize(188, 22)
-    nameBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 91, -214)
+    nameBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 91, -242)
     nameBox:SetAutoFocus(false)
     nameBox:SetMaxLetters(40)
     nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -1579,7 +1757,7 @@ local function CreatePanel()
         end
         return ". " .. subject .. " not included. Open all your bags and save again to include every bag."
     end
-    AddButton("ForeverBagMoverSavePreset", "Save", 288, -214, 76, function()
+    AddButton("ForeverBagMoverSavePreset", "Save", 288, -242, 76, function()
         if not draftPositions or InCombatLockdown() then return end
         local name = ForeverBagMoverPresets.Name(nameBox:GetText())
         if not name then Message("Enter a preset name (1-40 characters; no | or control characters).") return end
@@ -1599,31 +1777,35 @@ local function CreatePanel()
         nameBox:ClearFocus()
         Message("Saved account-wide preset: " .. name .. MissingNote(snapshot))
     end)
-    Text("Copy from", 16, -242)
-    AddPicker("ForeverBagMoverCharacterSelect", -242, 196,
+    Text("Copy from", 16, -270)
+    AddPicker("ForeverBagMoverCharacterSelect", -270, 196,
         function() return ForeverBagMoverPresets.Names(ForeverBagMoverSharedDB.characters, CharacterKey()) end,
         "Choose a character", "No other characters yet",
         function() return characterChoice end,
         function(name) characterChoice = name end)
-    AddButton("ForeverBagMoverCopyCharacter", "Copy", 288, -242, 76, function()
+    AddButton("ForeverBagMoverCopyCharacter", "Copy", 288, -270, 76, function()
         if not characterChoice then Message("Log into an alt with this version, then choose it here.") return end
         Preview(ForeverBagMoverSharedDB.characters[characterChoice])
     end)
 
-    Heading("Settings", "Saved immediately; Cancel does not undo", -270)
-    AddCheckbox("ForeverBagMoverFreeMove", "Always movable", 14, -294, FreeMove, SetFreeMove)
-    AddCheckbox("ForeverBagMoverKeyringWithBags", "Key ring with bags", 190, -294,
+    Heading("Settings", "Saved immediately; Cancel does not undo", -298)
+    AddCheckbox("ForeverBagMoverFreeMove", "Always movable", 14, -322, FreeMove, SetFreeMove)
+    AddCheckbox("ForeverBagMoverKeyringWithBags", "Key ring with bags", 190, -322,
         function() return ForeverBagMoverDB.keyringWithBags end, SetKeyringWithBags)
-    AddCheckbox("ForeverBagMoverButtonsVisibility", "Show bag buttons", 14, -318,
+    AddCheckbox("ForeverBagMoverButtonsVisibility", "Show bag buttons", 14, -346,
         function() return not ForeverBagMoverDB.hideButtons end,
         function(checked) SetButtonsHidden(not checked) end)
-    AddCheckbox("ForeverBagMoverMinimapVisibility", "Show minimap icon", 190, -318,
+    AddCheckbox("ForeverBagMoverMinimapVisibility", "Show minimap icon", 190, -346,
         function() return not ForeverBagMoverDB.hideMinimap end,
         function(checked) SetMinimapHidden(not checked) end)
 
-    AddButton("ForeverBagMoverReset", "Reset layout", 16, -350, 104, ResetLayout)
-    AddButton("ForeverBagMoverCancel", "Cancel", 196, -350, 82, function() FinishArrange(false) end)
-    AddButton("ForeverBagMoverDone", "Done", 282, -350, 82, function() FinishArrange(true) end)
+    AddButton("ForeverBagMoverReset", "Reset layout", 16, -378, 104, ResetLayout)
+    AddButton("ForeverBagMoverCancel", "Cancel", 196, -378, 82, function() FinishArrange(false) end)
+    AddButton("ForeverBagMoverDone", "Done", 282, -378, 82, function()
+        -- A size typed without pressing Enter still counts.
+        if typing and sizeBox:GetText() ~= "" and not ApplySize() then return end
+        FinishArrange(true)
+    end)
 end
 
 BeginArrange = function()
@@ -1634,7 +1816,7 @@ BeginArrange = function()
     local opening = not draftPositions
     if opening then
         draftPositions = CopyPositions(ForeverBagMoverDB.positions)
-        designChoice = nil
+        designChoice, sizeKey = nil, nil
     end
     RememberCharacter()
     CreatePanel()
