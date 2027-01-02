@@ -23,7 +23,8 @@ layout for combined bags. Existing saved positions migrate automatically.
 - **Hideable bag buttons (optional).** Hide the padlock and filter buttons on
   your bags from the settings panel or with `/fbm buttons hide`.
 - **Per-bag resizing.** Drag a bag's corner to scale it smoothly from 50% to
-  150%. Each bag slot and the combined bag keep their own size.
+  150%, or type an exact size for one bag or all of them. Each bag slot and the
+  combined bag keep their own size.
 - **Group mode.** Move or resize every open bag together while preserving
   their relative spacing. Resizing with Group on scales the whole group
   together, so bags can't grow into overlapping their neighbors.
@@ -39,8 +40,9 @@ layout for combined bags. Existing saved positions migrate automatically.
   any character. The panel shows which preset your bags match and warns you
   about presets for the other bag style. Copy another character's last saved
   layout directly.
-- **Item filtering.** A funnel icon next to the search box filters to Food,
-  Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
+- **Item filtering.** A funnel icon next to the search box filters to Campfire
+  items, Food, Drinks, Potions, Quest items, Reagents, Equipment, or Junk.
+  Right-click it to reset the filter, even in combat.
 - Everything is a safe preview until you confirm it - Cancel always restores
   your last saved layout, and reloading without saving discards the preview.
 

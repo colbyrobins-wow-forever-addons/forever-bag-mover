@@ -1,4 +1,4 @@
-# Unreleased
+# 0.11.0 - 2027-01-01
 
 - New **Campfire** bag filter, at the top of the filter list. It highlights
   campfire kits and the camp objects you place beside a campfire for buffs,

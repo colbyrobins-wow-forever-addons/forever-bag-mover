@@ -53,11 +53,24 @@ After the user accepts in-game results and requests release preparation:
    `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md` consistently.
 2. Run local checks and compare runtime files with the accepted test build.
    Changes beyond release metadata require relevant retesting.
-3. Commit as `Prepare ForeverBagMover <version> release` and create the
-   annotated tag `v<version>`. Do not push it during preparation.
+3. Commit as `Prepare ForeverBagMover <version> release` in a release PR. After
+   the owner merges it, create the annotated tag `v<version>` on the merge
+   commit. Do not push it during preparation.
 4. Pushing a `v*` tag publishes. Push only the requested tag
    (`git push origin v<version>`) when asked, check the workflow result, and
    record publication separately from preparation.
+
+## 2027-01-01: Release preparation 0.11.0
+
+- At the user's request ("prepare 0.11.0"). Minor version for new features.
+- Includes PRs #3, #4, #5, #6, #7, and #9. The owner accepted each in game on its
+  tested head; individual checks were not all reported separately.
+- Updated the TOC version, CHANGELOG, README, `release/changelog-0.11.0.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`. Runtime Lua
+  files are unchanged from `83029df`, which matches the accepted build of PR #9;
+  only the TOC version changed.
+- Issue #1 stays open: its reporter has not confirmed a cause or a fix.
+- Not tagged or published yet.
 
 ## 2027-01-01: Campfire bag filter
 
@@ -74,8 +87,9 @@ After the user accepts in-game results and requests release preparation:
   `CHANGELOG.md`, and this file.
 - Local: `scripts/check.ps1` (luacheck, Python tests, TOC check) and
   `git diff --check` passed.
-- In game: pending. Pick Campfire with a kit and a camp object in the bags, in
-  both bag styles; check that the longer menu fits; close and reopen the backpack
+- In game: the user accepted it on 2027-01-01 (PR #4). Individual checks were not
+  reported separately. The checklist was: pick Campfire with a kit and a camp
+  object in the bags, in both bag styles; check that the longer menu fits; close and reopen the backpack
   (filter reset); right-click a kit with the filter on.
 - After the first playtest the user asked for a reset hint on the filter button
   and for All items to go. The tooltip always shows the hint, and an unset
@@ -191,7 +205,8 @@ After the user accepts in-game results and requests release preparation:
   below it moved down 28 pixels. The bag picker starts on All bags each time the
   panel opens and switches to a bag when its corner is dragged.
 - Sizing every bag lays out Blizzard's stack or an unchanged ready-made layout
-  again, recognized by comparing saved spots, so it also works after a reload. Other layouts are resized in groups of nearby bags, which keep their
+  again, recognized by comparing saved spots, so it also works after a
+  reload. Other layouts are resized in groups of nearby bags, which keep their
   gaps and shared edges. Groups that grow into each other are merged. A size that
   cannot fit is refused.
 - Closed bags with a saved spot are sized and moved too, using the size last seen
@@ -201,8 +216,8 @@ After the user accepts in-game results and requests release preparation:
   column after one bag was sized alone, and a closed stack bag reopening on top
   of another; both are fixed. The simulator does not replace the client test.
 - Sizing one bag can cover its neighbor, as with a corner drag.
-- The owner asked for the Reset button during the first playtest.
-- In-game test pending.
+- The owner asked for the Reset button during the first playtest, and accepted
+  the final build in game on 2027-01-01 (PR #9).
 
 ### Note for closed bags when saving a preset
 
@@ -211,7 +226,8 @@ After the user accepts in-game results and requests release preparation:
   the other bags at Blizzard's defaults. Saving now counts the equipped bags left
   out. What is saved and loaded is unchanged. The key ring is never counted, nor
   the reagent bag in combined mode, where it follows the combined bag.
-- Related to issue #1, not confirmed as its cause. In-game test pending.
+- Related to issue #1, not confirmed as its cause. The user accepted it in game
+  on 2027-01-01 (PR #6).
 
 ### Warning for presets of the other bag style
 
@@ -231,7 +247,8 @@ After the user accepts in-game results and requests release preparation:
   top bag can sit above the 28-pixel limit in `Clamp`. Pinning every bag for a
   drag then moved only that one. `PinBags` now lowers the touching bags in that
   column together. Reproduced with mocked bags chained like the client's; the
-  user's own bag sizes were not recorded. In-game test pending.
+  user's own bag sizes were not recorded. The user accepted the fix in game on
+  2027-01-01 (PR #7).
 
 ### Preset box shows the matching preset
 

@@ -163,9 +163,20 @@ layout. Snap, Group, and Gap preferences last for the current UI session.
 - Preset names are case-sensitive and limited to 40 characters. Presets and
   character copies remain independent after loading.
 
+## Exact bag sizes, Campfire filter, and filter reset (0.11.0)
+
+- Type a size from 50 to 150 for one bag or all bags in the new **Size** row, or
+  click **Reset** for 100%.
+- New **Campfire** filter for campfire kits and camp objects.
+- Right-click the funnel to reset any filter. This replaces **All items**.
+- The filter and settings icons stay visible in combat.
+- Saving a preset says how many closed bags it leaves out.
+- The top bag of a tall default stack no longer drops onto its neighbor, and
+  bags recover after a layout error.
+
 ## Filters reset when the backpack closes (0.10.2)
 
-- Closing the backpack or combined bag resets every bag filter to **All items**.
+- Closing the backpack or combined bag resets every bag filter.
   Closing another bag keeps the filter.
 
 ## Equipment filter fix (0.10.1)
