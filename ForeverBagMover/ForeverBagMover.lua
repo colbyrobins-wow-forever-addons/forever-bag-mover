@@ -297,17 +297,37 @@ local function VisibleBags()
     return bags
 end
 
+-- Blizzard's column can reach above the limit in Clamp, which would push its top
+-- bag onto the one below. Lowers the touching bags under it by the same amount.
+local function LowerColumn(positions, bags, bag)
+    local drop = bag.y - (UIParent:GetHeight() - 28)
+    if drop <= 0 then return end
+    while bag do
+        positions[bag.key] = {x = bag.x, y = bag.y - drop}
+        local below
+        for _, other in ipairs(bags) do
+            local gap = bag.y - bag.h - other.y
+            if other ~= bag and math.abs(other.x - bag.x) <= 1 and gap > -1 and gap <= 12 then below = other end
+        end
+        bag = below
+    end
+end
+
 -- Gives open bags still at Blizzard's default a position of their own. Bags
 -- kept beside the combined bag stay that way, and the key ring always does,
 -- since it may not touch the combined bag. `key` is the bag being changed.
 local function PinBags(positions, bags, key)
     local placed = HasPosition(positions.combined)
+    local pinned = {}
     for _, bag in ipairs(bags) do
         local follows = bag.key ~= key and BesideByDefault(bag.key) and (placed or bag.key == COMBINED_KEYRING)
         if not follows and not HasPosition(positions[bag.key]) then
             positions[bag.key] = {x = bag.x, y = bag.y}
+            table.insert(pinned, bag)
         end
     end
+    if UsingCombinedBags() then return end
+    for _, bag in ipairs(pinned) do LowerColumn(positions, bags, bag) end
 end
 
 -- Glue every open bag that was placed against the combined bag. Moving a bag
@@ -675,6 +695,7 @@ local function Attach(frame)
         StopDragging()
         -- Pin bags still at Blizzard's default; keep glue so attached bags follow.
         PinBags(draftPositions, VisibleBags(), key)
+        for other in pairs(handles) do ApplyPosition(other) end
         UpdateGlue(draftPositions, VisibleBags())
         if not draftScales then
             draftScales = {}
