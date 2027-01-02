@@ -1785,6 +1785,120 @@ def check_glue_and_keyring() -> None:
         assert(not SaveWith({}):find('included', 1, true), 'No note when bag sizes are unknown')
         altDown = false
     ''')
+    runtime.execute('''
+        -- Blizzard stacks bags upward with gaps its column check ignores, so the
+        -- top bag can sit above the addon's limit. Pinning must not drop it
+        -- onto the bag below.
+        cvars.combinedBags = false
+        for _, bag in ipairs({ContainerFrameCombinedBags, ContainerFrame1, ContainerFrame2}) do bag:Hide() end
+        local column = {}
+        for id, height in pairs({[0] = 305, [1] = 178, [2] = 219, [3] = 260, [4] = 178}) do
+            local bag = CreateFrame()
+            bag.bag, bag.id, bag.width, bag.height = true, id, 178, height
+            -- Chained like the client: an anchored bag follows the one it hangs from.
+            function bag:GetTop()
+                local point = self.point
+                if point[1] == 'TOPRIGHT' then return point[5] end
+                if point[3] == 'TOPRIGHT' then return point[2]:GetTop() + point[5] + self.height end
+                if point[3] == 'BOTTOMLEFT' then return point[2]:GetTop() - point[2].height + self.height end
+                return point[5] + self.height
+            end
+            function bag:GetRight()
+                local point = self.point
+                if point[1] == 'TOPRIGHT' then return point[4] end
+                if point[3] == 'TOPRIGHT' then return point[2]:GetRight() end
+                if point[3] == 'BOTTOMLEFT' then return point[2]:GetRight() - point[2].width + point[4] end
+                return 1920 + point[4]
+            end
+            bag.point = {'BOTTOMRIGHT', UIParent, 'BOTTOMRIGHT', -10, 85}
+            column[id] = bag
+            _G['ContainerFrame' .. (id + 3)] = bag
+        end
+        NUM_CONTAINER_FRAMES = 7
+        function UpdateContainerFrameAnchors()
+            local free, previous, first = 1080 - 85
+            for id = 0, 4 do
+                local bag = column[id]
+                if bag:IsShown() then
+                    if not previous then
+                        bag:SetPoint('BOTTOMRIGHT', UIParent, 'BOTTOMRIGHT', -10, 85)
+                        first = bag
+                    elseif free < bag.height then
+                        free = 1080 - 85
+                        bag:SetPoint('BOTTOMRIGHT', first, 'BOTTOMLEFT', -11, 0)
+                        first = bag
+                    else
+                        bag:SetPoint('BOTTOMRIGHT', previous, 'TOPRIGHT', 0, 8)
+                    end
+                    previous, free = bag, free - bag.height
+                end
+            end
+        end
+        local events = frames[addonFrameStart + 1]
+        ForeverBagMoverDB.positions, ForeverBagMoverDB.scales = {}, {}
+        events.scripts.OnEvent(events, 'BAG_UPDATE_DELAYED')
+        UpdateContainerFrameAnchors()
+        local function Handle(bag)
+            for _, frame in ipairs(frames) do
+                if frame.toggle and frame.toggle.point and frame.toggle.point[2] == bag then return frame end
+            end
+        end
+        -- Bags 0, 1, and 3 stay in the column once bag 2 is dragged away.
+        local function CheckColumn(when)
+            assert(column[1]:GetTop() - column[1].height == column[0]:GetTop() + 8, when .. ': bags 0 and 1 keep their gap')
+            assert(column[3]:GetTop() - column[3].height == column[1]:GetTop() + 8 + 219 + 8, when .. ': bag 3 keeps its place')
+            assert(column[3]:GetTop() == 1052, when .. ': the column is only lowered as far as needed')
+        end
+        assert(column[3]:GetTop() == 1071, 'Blizzard puts the top bag above the limit')
+        for _, case in ipairs({'never placed', 'reset', 'reset and saved'}) do
+            ForeverBagMoverDB.positions = {}
+            UpdateContainerFrameAnchors()
+            SlashCmdList.FOREVERBAGMOVER('')
+            if case ~= 'never placed' then SlashCmdList.FOREVERBAGMOVER('reset') end
+            if case == 'reset and saved' then
+                SlashCmdList.FOREVERBAGMOVER('done')
+                UpdateContainerFrameAnchors()
+                SlashCmdList.FOREVERBAGMOVER('')
+            end
+            local side = column[4]:GetTop()
+            altDown = true
+            local middle = Handle(column[2])
+            middle.scripts.OnDragStart(middle)
+            assert(column[3]:GetTop() - column[3].height >= column[2]:GetTop() + 8 - 0.01,
+                case .. ': the top bag must not drop onto the bag below')
+            CursorTo(middle, 900, 600)
+            middle.scripts.OnUpdate(middle)
+            middle.scripts.OnDragStop(middle)
+            altDown = false
+            assert(column[2]:GetRight() == 900 and column[2]:GetTop() == 600, case .. ': the dragged bag moves')
+            CheckColumn(case)
+            assert(column[4]:GetTop() == side, case .. ': the other column stays put')
+            SlashCmdList.FOREVERBAGMOVER('cancel')
+        end
+        -- Resizing a bag places the column too.
+        ForeverBagMoverDB.positions = {}
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        local grip = Handle(column[2]).resize
+        grip.scripts.OnDragStart()
+        grip.scripts.OnUpdate()
+        grip.scripts.OnDragStop()
+        for id = 1, 3 do
+            assert(column[id]:GetTop() - column[id].height == column[id - 1]:GetTop() + 8, 'Resizing keeps the gaps')
+        end
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+        -- A column that fits is not moved.
+        column[3].height = 178
+        ForeverBagMoverDB.positions = {}
+        UpdateContainerFrameAnchors()
+        SlashCmdList.FOREVERBAGMOVER('')
+        local before = column[1]:GetTop()
+        local top = Handle(column[3])
+        top.scripts.OnDragStart(top)
+        top.scripts.OnDragStop(top)
+        assert(column[1]:GetTop() == before and column[0]:GetTop() == 390, 'A column that fits stays put')
+        SlashCmdList.FOREVERBAGMOVER('cancel')
+    ''')
 
 
 if __name__ == "__main__":

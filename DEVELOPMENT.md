@@ -203,6 +203,15 @@ After the user accepts in-game results and requests release preparation:
   `scripts/check.ps1` passed locally. In game: the user reported on 2026-12-28
   that it works. No version change.
 
+### Top bag dropping in a tall default stack
+
+- Reported by the user: after Reset, dragging a middle bag dropped the top bag
+  onto the one below. Blizzard's column check ignores the 8-pixel gaps, so the
+  top bag can sit above the 28-pixel limit in `Clamp`. Pinning every bag for a
+  drag then moved only that one. `PinBags` now lowers the touching bags in that
+  column together. Reproduced with mocked bags chained like the client's; the
+  user's own bag sizes were not recorded. In-game test pending.
+
 ### Preset box shows the matching preset
 
 - Requested by the user. Opening the panel selects the preset that every open bag
