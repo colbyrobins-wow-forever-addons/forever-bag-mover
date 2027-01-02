@@ -1,6 +1,6 @@
 # CurseForge upload kit
 
-Current prepared release: **0.10.2**. Follow `../DEVELOPMENT.md` for development,
+Current prepared release: **0.11.0**. Follow `../DEVELOPMENT.md` for development,
 in-game acceptance, and release preparation. Public upload is a separate step.
 
 ## Automated upload
@@ -60,7 +60,7 @@ Help me update the existing CurseForge World of Warcraft addon project "Forever 
 ## Announcement copy
 
 ```text
-Forever Bag Mover 0.10.2 for WoW Forever makes every bag filter reset to All items when you close your backpack, so they all behave the same. Available on CurseForge: [paste project link]
+Forever Bag Mover 0.11.0 for WoW Forever lets you type exact bag sizes, adds a Campfire filter, and resets any filter with a right-click. Available on CurseForge: [paste project link]
 ```
 
 ## References

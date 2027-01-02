@@ -2,7 +2,7 @@
 ## Title: Forever Bag Mover
 ## Notes: Arrange individual or combined bags with preview, save, and cancel.
 ## Author: Colby
-## Version: 0.10.2
+## Version: 0.11.0
 ## X-Curse-Project-ID: 1702198
 ## SavedVariables: ForeverBagMoverSharedDB
 ## SavedVariablesPerCharacter: ForeverBagMoverDB
