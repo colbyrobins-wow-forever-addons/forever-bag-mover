@@ -1718,13 +1718,33 @@ def check_glue_and_keyring() -> None:
             ForeverBagMoverDB.scales = {}
         end
 
-        -- Sizing only a glued bag keeps it beside the combined bag, on any side.
         local function PickSize(label)
             for _, entry in ipairs(ForeverBagMoverSize.menuEntries) do
                 if entry.text == label then entry.choose() return end
             end
             error('No such bag: ' .. label)
         end
+        -- Also with the combined bag closed, for one bag or all of them.
+        for _, choice in ipairs({'Reagent bag', 'All bags'}) do
+            LoadWith({combined = {x = 1300, y = 700}, ['combined-bag5'] = {x = 1300, y = 908, glue = {h = 'right', v = 'top', dx = 0, dy = 208}}})
+            SlashCmdList.FOREVERBAGMOVER('')
+            ContainerFrame2:Hide()
+            ContainerFrameCombinedBags:Hide()
+            PickSize(choice)
+            ForeverBagMoverSizeBox:SetText('120')
+            ForeverBagMoverSetSize.scripts.OnClick()
+            SlashCmdList.FOREVERBAGMOVER('done')
+            ContainerFrameCombinedBags:Show()
+            local spot, big = ContainerFrame1.point, ContainerFrameCombinedBags
+            local small = {x = spot[4] * 1.2, y = spot[5] * 1.2, w = 240, h = 240}
+            local window = {x = big.point[4] * big.scale, y = big.point[5] * big.scale, w = big.width * big.scale, h = big.height * big.scale}
+            assert(big.scale == (choice == 'All bags' and 1.2 or 1) and ContainerFrame1.scale == 1.2)
+            assert(ForeverBagMoverDB.positions['combined-bag5'].glue, 'Still glued with the combined bag closed')
+            assert(not geometry.Overlaps(small, window) and geometry.Touching(small, window, 12), 'And beside it once open')
+            ForeverBagMoverDB.scales = {}
+            ContainerFrame2:Show()
+        end
+        -- Sizing only a glued bag keeps it beside the combined bag, on any side.
         for _, case in ipairs({{1300, 600, 'right', 'top', 0, 208}, {1300, 800, 'right', 'top', 0, 208},
             {1300, 600, 'left', 'bottom', -8, 200}, {1300, 1000, 'left', 'top', -8, 0},
             {700, 700, 'left', 'bottom', -8, 200}, {700, 700, 'right', 'bottom', 208, 200}}) do

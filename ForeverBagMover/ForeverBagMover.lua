@@ -1518,6 +1518,19 @@ local function CreatePanel()
                 table.insert(group, {key = bagKey, x = x, y = y, w = w, h = h, ratio = value / scale})
             end
         end
+        -- Without the combined bag in the group, its glued bags go by their glue.
+        local glued, rest, anchored = {}, {}, false
+        for _, bag in ipairs(group) do anchored = anchored or bag.key == "combined" end
+        for _, bag in ipairs(group) do
+            local glue = not anchored and positions[bag.key].glue
+            if glue then
+                local resized = ForeverBagMoverLayout.ResizeGlue(glue, bag.w, bag.h, bag.ratio)
+                glued[bag.key] = {x = bag.x + resized.dx - glue.dx, y = bag.y + resized.dy - glue.dy, glue = resized}
+            else
+                table.insert(rest, bag)
+            end
+        end
+        group = rest
         -- Layouts go by bag order, which closed bags added last would upset.
         table.sort(group, function(a, b) return a.key < b.key end)
         local width, height, result = UIParent:GetWidth(), UIParent:GetHeight() - 28, nil
@@ -1562,13 +1575,9 @@ local function CreatePanel()
             end
         end
         if design then result = Design(design, true) end
-        local anchor = key and key ~= "combined" and group[1] and positions[key].glue and CombinedRect()
-        if anchor then
-            local x, y = ForeverBagMoverLayout.ResizeGlued(group[1], anchor, positions[key].glue, group[1].ratio)
-            result = {[key] = {x = x, y = y}}
-        end
         result = result or ForeverBagMoverLayout.Resize(group, width, height)
         if not result then return false end
+        local anchor
         for _, bag in ipairs(group) do
             if bag.key == "combined" then
                 anchor = {x = result.combined.x, y = result.combined.y, w = bag.w * bag.ratio, h = bag.h * bag.ratio}
@@ -1583,6 +1592,7 @@ local function CreatePanel()
             end
             positions[bagKey] = position
         end
+        for bagKey, position in pairs(glued) do positions[bagKey] = position end
         local scales = DraftScales()
         for _, bagKey in ipairs(key and {key} or StyleKeys()) do
             -- Keeps its size even where that was only the shared default.

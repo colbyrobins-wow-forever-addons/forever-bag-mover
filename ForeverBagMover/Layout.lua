@@ -19,17 +19,15 @@ function ForeverBagMoverLayout.Translate(bags, dx, dy, width, height)
     return result
 end
 
--- Where a bag glued to `anchor` goes when only its own size changes: the side
--- facing the anchor stays put, and so does the edge it is lined up by.
-function ForeverBagMoverLayout.ResizeGlued(bag, anchor, glue, ratio)
-    local w, h = bag.w * ratio, bag.h * ratio
-    local left, bottom = bag.x - bag.w, bag.y - bag.h
-    local keepLeft, keepBottom = glue.h == "left", glue.v == "bottom"
-    if left >= anchor.x - 1 then keepLeft = true
-    elseif bag.x <= anchor.x - anchor.w + 1 then keepLeft = false end
-    if bottom >= anchor.y - 1 then keepBottom = true
-    elseif bag.y <= anchor.y - anchor.h + 1 then keepBottom = false end
-    return keepLeft and left + w or bag.x, keepBottom and bottom + h or bag.y
+-- The glue for a bag of the given size when only its own size changes: the side
+-- facing the combined bag stays put, and so does the edge it is lined up by.
+function ForeverBagMoverLayout.ResizeGlue(glue, w, h, ratio)
+    local growX, growY = w * (ratio - 1), h * (ratio - 1)
+    local dx, dy = glue.dx, glue.dy
+    -- Offsets are to the bag's top-right corner, which moves unless it is kept.
+    if glue.h == "left" and dx > 1 or glue.h == "right" and dx - w >= -1 then dx = dx + growX end
+    if glue.v == "bottom" and dy > 1 or glue.v == "top" and dy - h >= -1 then dy = dy + growY end
+    return {h = glue.h, v = glue.v, dx = dx, dy = dy}
 end
 
 -- Resizes bags along one axis. Each span has `low`, `high`, and a `ratio`; the
