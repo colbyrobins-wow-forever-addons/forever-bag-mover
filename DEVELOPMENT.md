@@ -189,8 +189,9 @@ After the user accepts in-game results and requests release preparation:
   below it moved down 28 pixels. The bag picker starts on All bags each time the
   panel opens and switches to a bag when its corner is dragged.
 - Sizing every bag lays out Blizzard's stack or an unchanged ready-made layout
-  again, recognized by comparing saved spots, so it also works after a reload. Other layouts scale by the largest ratio, so bags never overlap, but gaps
-  grow or shrink too. A size that cannot fit is refused.
+  again, recognized by comparing saved spots, so it also works after a reload. Other layouts are resized in groups of nearby bags, which keep their
+  gaps and shared edges. Groups that grow into each other are merged. A size that
+  cannot fit is refused.
 - Closed bags with a saved spot are sized and moved too, using the size last seen
   this session, or the average of the open bags.
 - Sizing one bag can cover its neighbor, as with a corner drag.

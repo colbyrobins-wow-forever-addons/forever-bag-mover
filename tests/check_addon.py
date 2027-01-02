@@ -692,10 +692,21 @@ def main() -> None:
             {key = 'b', x = 1900, y = 508, w = 200, h = 200, ratio = 1.5}}
         local sized = geometry.Resize(pair, 1920, 1052)
         assert(sized.a.x == 1900 and sized.a.y == 400, 'Bags at the lower right keep that corner')
-        assert(sized.b.x == 1900 and sized.b.y - 300 == sized.a.y + 12, 'They do not overlap')
+        assert(sized.b.x == 1900 and sized.b.y - 300 == sized.a.y + 8, 'The gap is kept')
         pair[1].ratio = 0.5
         sized = geometry.Resize(pair, 1920, 1052)
         assert(sized.b.y - 300 >= sized.a.y, 'Different old sizes do not overlap either')
+        -- One bag at half size among full ones: making them match moves only what it must.
+        local grid = {{key = 'a', x = 400, y = 600, w = 200, h = 200, ratio = 1}, {key = 'b', x = 608, y = 600, w = 200, h = 200, ratio = 1},
+            {key = 'c', x = 400, y = 392, w = 100, h = 100, ratio = 2}, {key = 'd', x = 608, y = 392, w = 200, h = 200, ratio = 1}}
+        sized = geometry.Resize(grid, 1920, 1052)
+        for _, bag in ipairs(grid) do
+            assert(sized[bag.key].x == bag.x and sized[bag.key].y == bag.y, 'Bags already the right size stay put')
+        end
+        -- Bags on opposite sides of the screen do not push each other off it.
+        local spread = {{key = 'a', x = 210, y = 1040, w = 200, h = 300, ratio = 1.5}, {key = 'b', x = 1910, y = 310, w = 200, h = 300, ratio = 1.5}}
+        sized = geometry.Resize(spread, 1920, 1052)
+        assert(sized.a.x == 310 and sized.a.y == 1040 and sized.b.x == 1910 and sized.b.y == 460, 'Each keeps its own corner')
         pair[1].ratio, pair[2].ratio = 3, 3
         assert(geometry.Resize(pair, 1920, 1052) == nil, 'Refuse what cannot fit')
 
